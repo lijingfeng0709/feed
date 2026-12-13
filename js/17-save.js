@@ -87,11 +87,13 @@ function loadGame() {
     if (!S.slotMap) S.slotMap = {};
     if (!S.name) S.name = "访客";
     if (!S.style) S.style = "melee";
-    if (S.gold == null) S.gold = 0;
-    if (S.bell == null) S.bell = 0;
+    if (S.gold == null || !isFinite(S.gold)) S.gold = 0;
+    if (S.bell == null || !isFinite(S.bell)) S.bell = 0;
     if (S.token == null) S.token = 0;
     if (S.reb == null) S.reb = 0;
+    S.reb = Math.min(REB_MAX, Math.max(0, Math.floor(S.reb)||0));
     if (S.sp == null) S.sp = 0;
+    if (!S.lastTick || !isFinite(S.lastTick)) S.lastTick = Date.now();   /* 防止时间戳损坏导致主循环永远不推进 */
     if (S.badge == null) S.badge = 0;
     if (!S.houses) S.houses = {};
     if (!S.tasks || !Array.isArray(S.tasks)) S.tasks = [];
@@ -103,9 +105,11 @@ function loadGame() {
     if (S.monLv == null) S.monLv = 1;
     S.monI = Math.min(99, Math.max(0, S.monI|0));
     S.monLv = Math.min(5, Math.max(1, S.monLv|0));
-    if (S.hp == null) S.hp = 60;
-    if (S.mp == null) S.mp = 25;
-    if (S.monHp == null || S.monHp <= 0) S.monHp = curMon().hp;
+    if (S.hp == null || !isFinite(S.hp)) S.hp = 60;
+    if (S.mp == null || !isFinite(S.mp)) S.mp = 25;
+    if (S.monHp == null || !isFinite(S.monHp) || S.monHp <= 0) S.monHp = curMon().hp;
+    /* 旧云端档可能未保存 uid：按现有装备最大 uid 续号，防止新装备 uid 撞旧装备 */
+    if (!(uid > maxEqUid(S))) uid = maxEqUid(S) + 1;
     sanitizeSave();
     migrateBag();
     if (Array.isArray(S.equips)) { S.equips.forEach((e)=>{ if (e && typeof e === "object") addEq(e, true); }); delete S.equips; }

@@ -33,7 +33,11 @@ async function syncFromCloud() {
       if (res.data.slots) sd = unwrapSlot(res.data.slots[curSlot]);
       else if (curSlot === 1) sd = unwrapSlot(res.data.S);
       if (sd && sd.skills) {
-        localStorage.setItem(saveKeyOf(CUR, curSlot), JSON.stringify({ S: sd, uid }));
+        let cu = 0;
+        const rawSlot = res.data.slots ? res.data.slots[curSlot] : (curSlot === 1 ? res.data.S : null);
+        if (rawSlot && typeof rawSlot === "object" && rawSlot.uid != null && isFinite(rawSlot.uid)) cu = Math.max(1, Math.floor(rawSlot.uid));
+        if (!cu) cu = maxEqUid(sd) + 1;
+        localStorage.setItem(saveKeyOf(CUR, curSlot), JSON.stringify({ S: sd, uid: cu }));
         if (loadGame()) { render(); log("🔄 已从云端同步最新存档（玩家市场交易生效）"); }
       }
     }
@@ -225,8 +229,13 @@ async function pmUpdatePrice(orderId) {
 async function claimMarket() {
   if (!pmCanUse() || !S) return;
   try {
+    /* 会话必须是本次登录绑定的账号，否则会把别的账号的市场收益领进当前存档 */
+    const id = await cloudUid();
+    if (!id || id !== LOGIN_UID) return;
     const { data, error } = await sb.rpc("market_claim_payouts_v2");
     if (error) { pmSqlHint(error); return; }
+    const id2 = await cloudUid();
+    if (!id2 || id2 !== id) return;
     const d = (data && typeof data === "object") ? data : { gold: +data || 0, bell: 0 };
     const g = +d.gold || 0, b = +d.bell || 0;
     if (g > 0 || b > 0) {

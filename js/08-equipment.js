@@ -2,14 +2,31 @@
 /* ============================================================
    ★ 模块 J：装备系统
    ============================================================ */
-const RARE_NAMES = ["普通","精良","闪耀","传奇","仙器","神器","鸿蒙","太初","无极","造化","天道","混沌"];
-const PREFIX = ["","精良的","闪耀的","传奇的","仙器的","神器的","鸿蒙的","太初的","无极的","造化的","天道的","混沌的"];
-const RARE_MULT = [1,1.5,2.2,3,5,10,20,40,80,160,320,640];
+const RARE_NAMES = ["普通","精良","闪耀","传奇","仙器","神器","鸿蒙","太初","无极","造化","天道","混沌","归墟","永恒","不朽","主宰","创世"];
+const PREFIX = ["","精良的","闪耀的","传奇的","仙器的","神器的","鸿蒙的","太初的","无极的","造化的","天道的","混沌的","归墟的","永恒的","不朽的","主宰的","创世的"];
+const RARE_MULT = [1,1.5,2.2,3,5,10,20,40,80,160,320,640,1280,2560,5120,10240,20480];
 /* 旧命名常量：新命名统一由 08a-equip-names.js 组装，此处仅保留以兼容旧存档字符串清理 */
-const RARE_STRIP = /^精良的|^闪耀的|^传奇的|^仙器的|^神器的|^鸿蒙的|^太初的|^无极的|^造化的|^天道的|^混沌的|^新手/;
-const RARE_COLOR = ["#888","#6f6","#5af","#c5f","#fa0","#f44","#ffd700","#ffa54a","#00e5ff","#d500f9","#ffffff","#ff4dd2"];
+const RARE_STRIP = /^精良的|^闪耀的|^传奇的|^仙器的|^神器的|^鸿蒙的|^太初的|^无极的|^造化的|^天道的|^混沌的|^归墟的|^永恒的|^不朽的|^主宰的|^创世的|^新手/;
+const RARE_COLOR = ["#888","#6f6","#5af","#c5f","#fa0","#f44","#ffd700","#ffa54a","#00e5ff","#d500f9","#ffffff","#ff4dd2","#7d8cff","#a8ff60","#ffb347","#ff5c8a","#fff8d0"];
 const ENH_MAX = 20;
 const ENH_DROP_CAP = 15;
+/* ===== 金币消耗封顶 =====
+   强化 / 升品质 / 升档位 / 打孔 / 翅膀升阶 等装备向消费，金币一律不超过 5 亿。
+   超过 5 亿后继续提升不再增加金币消耗（材料照旧消耗，只有金币这一项封顶）。 */
+const GOLD_COST_CAP = 500000000;
+function capGoldCost(g) {
+  g = Math.floor(+g);
+  if (!isFinite(g) || g < 0) g = 0;
+  return g > GOLD_COST_CAP ? GOLD_COST_CAP : g;
+}
+/* 金币友好显示：5亿 / 1.5亿 / 2300万 / 8,000 */
+function goldTxt(g) {
+  g = Math.floor(+g);
+  if (!isFinite(g) || g < 0) g = 0;
+  if (g >= 1e8) { const v = g / 1e8; return (v % 1 ? v.toFixed(2).replace(/0+$/, "").replace(/\.$/, "") : v.toFixed(0)) + "亿"; }
+  if (g >= 1e4) { const v = g / 1e4; return (v % 1 ? v.toFixed(1) : v.toFixed(0)) + "万"; }
+  return g.toLocaleString();
+}
 const QUAL = [
   {mats:{ore:8,log:5},gold:150,rate:0.85},
   {mats:{ore:15,cloth:5},gold:300,rate:0.70},
@@ -22,6 +39,11 @@ const QUAL = [
   {mats:{daoZe:6,hunDunJing:1},gold:30000000,rate:0.08},
   {mats:{daoZe:12,hunDunJing:3},gold:100000000,rate:0.06},
   {mats:{daoZe:20,hunDunJing:8},gold:500000000,rate:0.05},
+  {mats:{hunYuan:1,daoZe:30,hunDunJing:12},gold:500000000,rate:0.045},
+  {mats:{hunYuan:2,daoZe:40,hunDunJing:16},gold:500000000,rate:0.040},
+  {mats:{hunYuan:4,daoZe:55,hunDunJing:22},gold:500000000,rate:0.035},
+  {mats:{hunYuan:7,daoZe:70,hunDunJing:30},gold:500000000,rate:0.030},
+  {mats:{hunYuan:12,daoZe:90,hunDunJing:40},gold:500000000,rate:0.025},
   null
 ];
 const LV_TIERS = [1,15,30,60,85,95,120,140,160,180,200,220,240,249,275,300,325,350,375,400,425,450,475,500];
@@ -46,11 +68,11 @@ const UPGRADE = [
   {to:325,mats:{xingSui:12,longJin:2},gold:160000000},
   {to:350,mats:{yunTie:5,longJin:3},gold:250000000},
   {to:375,mats:{yunTie:8,daoZe:1},gold:400000000},
-  {to:400,mats:{yunTie:12,daoZe:2},gold:600000000},
-  {to:425,mats:{daoZe:4,hunDunJing:1},gold:900000000},
-  {to:450,mats:{daoZe:6,hunDunJing:1},gold:1300000000},
-  {to:475,mats:{daoZe:8,hunDunJing:2},gold:1800000000},
-  {to:500,mats:{daoZe:10,hunDunJing:4},gold:2500000000},
+  {to:400,mats:{yunTie:12,daoZe:2},gold:500000000},
+  {to:425,mats:{daoZe:4,hunDunJing:1},gold:500000000},
+  {to:450,mats:{daoZe:6,hunDunJing:1},gold:500000000},
+  {to:475,mats:{daoZe:8,hunDunJing:2},gold:500000000},
+  {to:500,mats:{daoZe:10,hunDunJing:4},gold:500000000},
   null
 ];
 const tierIdx = (req) => Math.max(0, LV_TIERS.indexOf(req));
@@ -173,7 +195,8 @@ function sellPriceEq(e) {
   return Math.floor(base*(1.5+e.plus*0.3));
 }
 const RARE_UP_MATS = [null,null,null,{sage:2,xianGu:5},{xianGu:3,soul:2,sage:5},{soul:3,shenShi:2},
-  {longJin:1,xingSui:3},{longJin:2,fengYu:2},{daoZe:2,fengYu:3},{daoZe:4,hunDunJing:1},{daoZe:6,hunDunJing:2},{daoZe:8,hunDunJing:4}];
+  {longJin:1,xingSui:3},{longJin:2,fengYu:2},{daoZe:2,fengYu:3},{daoZe:4,hunDunJing:1},{daoZe:6,hunDunJing:2},{daoZe:8,hunDunJing:4},
+  {hunYuan:1,daoZe:4,hunDunJing:2},{hunYuan:2,daoZe:6,hunDunJing:3},{hunYuan:3,daoZe:8,hunDunJing:4},{hunYuan:5,daoZe:10,hunDunJing:5},{hunYuan:8,daoZe:12,hunDunJing:6}];
 const rebSalvMult = () => 1+(S.reb||0)*0.2;
 function salvageRareMats(e) {
   const base = RARE_UP_MATS[e.rare];
@@ -183,13 +206,15 @@ function salvageRareMats(e) {
   return o;
 }
 function extCost(e, gold) {
-  if (e.rare === 4) return { mats:{xianYu:2}, gold:gold*4 };
-  if (e.rare === 5) return { mats:{shenShi:2}, gold:gold*8 };
-  if (e.rare >= 6 && e.rare <= 8) return { mats:{daoZe:1}, gold:gold*16 };
-  if (e.rare >= 9) return { mats:{hunDunJing:1}, gold:gold*24 };
-  return { mats:{}, gold };
+  /* 各品质倍率后统一走 capGoldCost，故高品质强化也不会突破 5 亿金币 */
+  if (e.rare === 4) return { mats:{xianYu:2}, gold:capGoldCost(gold*4) };
+  if (e.rare === 5) return { mats:{shenShi:2}, gold:capGoldCost(gold*8) };
+  if (e.rare >= 6 && e.rare <= 8) return { mats:{daoZe:1}, gold:capGoldCost(gold*16) };
+  if (e.rare >= 12) return { mats:{hunYuan:1}, gold:capGoldCost(gold*32) };
+  if (e.rare >= 9) return { mats:{hunDunJing:1}, gold:capGoldCost(gold*24) };
+  return { mats:{}, gold:capGoldCost(gold) };
 }
-function enhCost(e) { return Math.floor(80*(1+e.reqLv*0.1)*Math.pow(1.7,e.plus)); }
+function enhCost(e) { return capGoldCost(80*(1+e.reqLv*0.1)*Math.pow(1.7,e.plus)); }
 function enhFullCost(e) { const c = enhCost(e); const ex = extCost(e,c); return { mats:ex.mats, gold:ex.gold }; }
 function enhRate(e) { return Math.min(0.95, Math.max(0.03,(0.92-e.plus*0.032+forgeBonus()+(S.teaMin>0?0.05:0))*forgeCf())); }
 function doEnh(ref) {
@@ -206,7 +231,7 @@ function qualRate(r) { return Math.min(0.95,(QUAL[r].rate+forgeBonus())*forgeCf(
 function upQuality(ref) {
   const e = getEq(ref); if (!e) return;
   if (e.rare >= maxRare()) {
-    log(e.rare >= 11 ? "已达混沌品质（全游戏最高）" : `已达当前转生解锁的品质上限【${RARE_NAMES[maxRare()]}】（再转生解锁更高品质）`);
+    log(e.rare >= RARE_NAMES.length-1 ? `已达${RARE_NAMES[RARE_NAMES.length-1]}品质（全游戏最高）` : `已达当前转生解锁的品质上限【${RARE_NAMES[maxRare()]}】（再转生解锁更高品质）`);
     return;
   }
   const c = QUAL[e.rare];
@@ -255,7 +280,7 @@ function upTier(ref) {
   } else { log(`💔 装备升级失败，材料已消耗（装备无损｜成功率 ${(r*100).toFixed(0)}%）`); }
   renderPanel();
 }
-function punchCost(e) { return { mats:{punch:1}, gold: 100000*(e.holes+1)*(e.holes+1) }; }
+function punchCost(e) { return { mats:{punch:1}, gold: capGoldCost(100000*(e.holes+1)*(e.holes+1)) }; }
 function punchEq(ref) {
   const e = getEq(ref); if (!e) return;
   if ((e.holes||0) >= EQ_HOLES_MAX) { log("该装备已达4孔上限"); return; }

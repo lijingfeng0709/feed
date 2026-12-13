@@ -72,13 +72,23 @@ async function cloudSignUp(u, p) {
 let LOGIN_UID = null;   // 本次登录成功时绑定的 uid；云读写必须与之匹配，防止串档
 async function cloudSignIn(u, p) {
   if (!CLOUD_ON()) return false;
-  // 先彻底清掉上一个账号的会话：logout() 里的 signOut 未 await 会与新 signIn 并发，
+  // 先彻底清掉上一个账号的会话：logout() 里的 signOut 若未完成就与新 signIn 并发，
   // 残留的旧 JWT 会让 cloudUid() 指向上一个账号，把它的云端存档串给新账号
   LOGIN_UID = null;
   try { await sb.auth.signOut(); } catch (e) {}
-  const { error } = await sb.auth.signInWithPassword({ email: sbEmail(u), password: p });
+  const { data, error } = await sb.auth.signInWithPassword({ email: sbEmail(u), password: p });
   if (error) { sbErr(error); return false; }
-  LOGIN_UID = await cloudUid();
+  /* ★ 账号归属硬校验：以登录响应的 user 为准，不依赖可能残留的 getSession()
+     若返回的邮箱不是本次输入用户名对应的邮箱，立即登出并拒绝，杜绝旧会话串档 */
+  const user = data && data.user;
+  const em = user && user.email ? String(user.email).toLowerCase() : "";
+  if (!user || (em && em !== sbEmail(u).toLowerCase())) {
+    LOGIN_UID = null;
+    try { await sb.auth.signOut(); } catch (e) {}
+    sbErr(new Error("登录身份与账号不一致（检测到旧会话残留），已中止本次登录，请重试"));
+    return false;
+  }
+  LOGIN_UID = user.id || null;
   if (!LOGIN_UID) {
     try { const s = await sb.auth.getSession(); LOGIN_UID = (s && s.data && s.data.session && s.data.session.user) ? s.data.session.user.id : null; } catch (e) {}
   }
@@ -87,7 +97,12 @@ async function cloudSignIn(u, p) {
   return true;
 }
 
-async function cloudSignOut() { if (!CLOUD_ON()) return; try { await sb.auth.signOut(); } catch (e) {} SID = null; LOGIN_UID = null; }
+/* 先同步解绑，再异步登出：避免 logout 的 signOut 迟到后把新登录的 LOGIN_UID 清空 */
+async function cloudSignOut() {
+  LOGIN_UID = null; SID = null;
+  if (!CLOUD_ON()) return;
+  try { await sb.auth.signOut(); } catch (e) {}
+}
 
 async function cloudUid() {
   if (!CLOUD_ON()) return null;
@@ -99,7 +114,7 @@ async function fetchMyPnames() {
   if (!pmCanUse()) return;
   try {
     const id = await cloudUid();
-    if (!id) return;
+    if (!id || id !== LOGIN_UID) return;
     const { data, error } = await sb.from("pname_registry").select("pname,slot").eq("user_id", id);
     if (error) { pmSqlHint(error); return; }
     MY_PN = { 1:null, 2:null, 3:null };
@@ -117,6 +132,8 @@ async function doRename() {
   if (!PN_RE.test(pn)) { log("⚠️ 名字需2~10位中文/字母/数字/下划线"); return; }
   log("⏳ 正在修改存档槽" + curSlot + "的玩家名字…");
   try {
+    const cid = await cloudUid();
+    if (!cid || cid !== LOGIN_UID) { log("⚠️ 云端身份与当前账号不一致，已取消改名（防止改到其他账号）"); return; }
     const { data, error } = await sb.rpc("claim_pname", { p_pname: pn, p_slot: curSlot, p_is_rename: true });
     if (error) throw error;
     MY_PN[curSlot] = pn;
@@ -163,8 +180,13 @@ async function cloudSave() {
   let doc = { slots: {} };
   let cloudReadOK = false;
   try {
-    const { data, error } = await sb.from("saves").select("data").eq("id", id).maybeSingle();
+    const { data, error } = await sb.from("saves").select("name,data").eq("id", id).maybeSingle();
     if (!error) {
+      // ★ 归属校验：同一 uid 的云端行若属于另一个用户名，说明会话/缓存串了，绝不上传覆盖
+      if (data && data.name && CUR && String(data.name).trim().toLowerCase() !== String(CUR).trim().toLowerCase()) {
+        log(`⚠️ 云端存档归属「${data.name}」与当前账号「${CUR}」不一致，已跳过本次同步（防止串档）`);
+        return;
+      }
       cloudReadOK = true;   // 空档（data=null）也算读取成功
       if (data && data.data) {
         if (data.data.spd10) { doc.spd10 = 1; setSpd10Account(); }   // 云端账号级解锁回写本地
@@ -178,7 +200,9 @@ async function cloudSave() {
     log("⚠️ 云端存档读取失败，已跳过本次同步以避免覆盖其他存档槽");
     return;
   }
-  doc.slots[curSlot] = bareS;
+  /* ★ 连同全局装备 uid 一起上传：旧版只传 S，云端回读后 uid 归 1，会让新掉落与旧装备 uid 撞车，
+     表现为升级/分解/穿戴作用到另一件装备上（玩家感知为“存档串了”） */
+  doc.slots[curSlot] = { S: bareS, uid: Math.max(1, Math.floor(Math.max(uid || 1, (parsed && parsed.uid) || 1))) };
   if (spd10Unlocked()) doc.spd10 = 1;   // 账号级：放在 data 顶层，不属于任何存档槽
   const { error } = await sb.from("saves").upsert({ id, name: CUR, data: doc, version: 1 });
   if (error) sbErr(error);
@@ -211,9 +235,14 @@ async function cloudFetch() {
     log("⚠️ 云端身份与当前账号不一致，已跳过云存档读取（防止串档）");
     return null;
   }
-  const { data, error } = await sb.from("saves").select("data,updated_at").eq("id", id).maybeSingle();
+  const { data, error } = await sb.from("saves").select("id,name,data,updated_at").eq("id", id).maybeSingle();
   if (error) { sbErr(error); return null; }
   if (!data || !data.data) return null;
+  // ★ 二次归属校验：即便 uid 校验通过，云端行用户名与当前账号不符也拒绝加载
+  if (data.name && CUR && String(data.name).trim().toLowerCase() !== String(CUR).trim().toLowerCase()) {
+    log(`⚠️ 云端存档属于「${data.name}」，与当前账号「${CUR}」不一致，已拒绝加载（防止串档）`);
+    return null;
+  }
   return data;
 }
 
@@ -241,6 +270,15 @@ function slotUse(n) {
   const d = slotData(n);
   if (d.local && d.cloud) return (d.cloud.lastTick || 0) >= (d.local.lastTick || 0) ? d.cloud : d.local;
   return d.cloud || d.local;
+}
+/* 云端该槽保存的全局装备 uid；旧版裸 S 没有 uid 时按最大装备 uid+1 续号 */
+function slotUid(n) {
+  if (!SLOTDOC) return 0;
+  let cv = SLOTDOC.slots ? SLOTDOC.slots[n] : (n === 1 ? SLOTDOC.S : null);
+  if (!cv || typeof cv !== "object") return 0;
+  if (cv.uid != null && isFinite(cv.uid)) return Math.max(1, Math.floor(cv.uid));
+  const s = unwrapSlot(cv);
+  return s ? maxEqUid(s) + 1 : 0;
 }
 async function showSlotPicker() {
   try {
@@ -289,7 +327,14 @@ function chooseSlot(n) {
   const d = slotData(n);
   const use = slotUse(n);
   if (use && use === d.cloud && (!d.local || (use.lastTick||0) > (d.local.lastTick||0))) {
-    localStorage.setItem(saveKeyOf(CUR, n), JSON.stringify({ S: use, uid: (SLOTDOC && SLOTDOC.uid) || 1 }));
+    /* 优先用云端保存的 uid；旧云端裸档或本地旧档则按装备最大 uid 续号，避免新装备 uid 从 1 重开 */
+    let useUid = slotUid(n);
+    if (!useUid) {
+      const lraw = localStorage.getItem(saveKeyOf(CUR, n));
+      if (lraw) { try { const ld = JSON.parse(lraw); useUid = Math.max(1, Math.floor(ld.uid) || 1); } catch (e) {} }
+    }
+    if (!useUid) useUid = maxEqUid(use) + 1;
+    localStorage.setItem(saveKeyOf(CUR, n), JSON.stringify({ S: use, uid: useUid }));
   }
   curSlot = n;
   localStorage.setItem("mr_slot_" + CUR, String(n));
@@ -310,7 +355,9 @@ async function deleteSlot(n) {
     SLOTDOC.slots[n] = null;
     if (spd10Unlocked()) SLOTDOC.spd10 = 1;   // 删槽不影响账号级解锁标记
     const id = await cloudUid();
-    if (id) {
+    if (!id || id !== LOGIN_UID) {
+      log("⚠️ 云端身份与当前账号不一致，已跳过云端删槽（防止误删其他账号存档）");
+    } else {
       const { error } = await sb.from("saves").upsert({ id, name: CUR, data: SLOTDOC, version: 1 });
       if (error) sbErr(error); else log(`🗑️ 云端存档槽 ${n} 已删除`);
     }

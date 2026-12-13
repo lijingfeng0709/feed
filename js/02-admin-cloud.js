@@ -72,9 +72,10 @@ async function adCharge(kind) {
   let doc = AD_ACC.data;
   if (!doc.slots) doc = { slots: doc.S ? { 1: unwrapSlot(doc.S) } : {} };
   if (!doc.slots[1]) doc.slots[1] = { gold:0, bell:0, skills:{}, lanes:[], bag:{}, slotMap:{}, eq:{}, kills:{}, tasks:[], houses:{}, perks:{q:0,off:0,mk:0}, neidan:{lv:0,xp:0}, wing:{stage:0}, pots:[null,null,null,null,null], lastTick:Date.now() };
-  const s1 = unwrapSlot(doc.slots[1]) || doc.slots[1];
+  const sd1 = doc.slots[1];
+  const s1 = unwrapSlot(sd1) || sd1;
   s1[kind] = Math.max(0, (s1[kind]||0)) + amt;
-  doc.slots[1] = s1;
+  doc.slots[1] = (sd1 && sd1.S) ? Object.assign({}, sd1, { S: s1 }) : s1;   // 保留 uid 等外层字段
   log("⏳ 正在写入云端…");
   const { error } = await sb.from("saves").upsert({ id: AD_ACC.id, name: AD_ACC.name, data: doc, version: 1 });
   if (error) { sbErr(error); return; }
@@ -93,13 +94,14 @@ async function adGrantEq() {
   let doc = AD_ACC.data;
   if (!doc.slots) doc = { slots: doc.S ? { 1: unwrapSlot(doc.S) } : {} };
   if (!doc.slots[1]) { log("❌ 对方存档槽1为空，无法发放"); return; }
-  const d = unwrapSlot(doc.slots[1]) || doc.slots[1];
-  doc.slots[1] = d;
+  const slotDoc = doc.slots[1];
+  const d = unwrapSlot(slotDoc) || slotDoc;
   if (!d.slotMap) d.slotMap = {};
   if (!d.bag) d.bag = {};
-  if (d.uid == null) d.uid = 1;
+  /* 发放装备沿用该槽的全局 uid 计数；旧云端裸档按现有装备最大 uid 续号 */
+  let nextUid = Math.max(1, Math.floor((slotDoc && slotDoc.uid) || d.uid || 0), maxEqUid(d) + 1);
   const e = rollEq(fam, tier, slot, 0);
-  e.uid = d.uid++;
+  e.uid = nextUid++;
   e.rare = rare; e.plus = plus; e.lock = false;
   refreshEqName(e);
   if (holes > 0) { e.holes = holes; e.gems = Array.from({length:holes}, ()=>gemT?{t:gemT,l:GEM_MAX}:null); }
@@ -110,6 +112,7 @@ async function adGrantEq() {
     if (!d.slotMap[k]) { d.slotMap[k] = e; placed = true; break outer; }
   }
   if (!placed) { log("❌ 对方背包已满，无法发放"); return; }
+  doc.slots[1] = { S: d, uid: nextUid };   // 写回 uid 计数，避免对方下次掉落从 1 重号
   log("⏳ 正在发放装备到云端…");
   const { error } = await sb.from("saves").upsert({ id: AD_ACC.id, name: AD_ACC.name, data: doc, version: 1 });
   if (error) { sbErr(error); return; }

@@ -99,7 +99,7 @@ function lbUI() {
         +`<td class="info">#${o.slot||1}${cur?" ✦":""}</td>`
         +`<td><b style="${mine?"color:#ffd479":""}">${o.name || "无名侠"}</b>（${o.reb || 0}转）</td>`
         +`<td><b style="color:#ffd479">${((lbTab===0?o.cum_floor:o.cum_lv)||0).toLocaleString()}</b></td>`
-        +`<td class="info">${o.reb || 0}/7</td>`
+        +`<td class="info">${o.reb || 0}/${REB_MAX}</td>`
         +`<td class="info">${new Date(o.updated_at).toLocaleString()}</td></tr>`;
     });
     h += `</table>`;

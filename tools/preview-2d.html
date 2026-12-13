@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D 战斗舞台预览</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/theme-2d.css">
+<script>
+/* 假 supabase：让 01-cloud.js 顶层初始化不依赖网络 */
+window.supabase = {
+  createClient: function () {
+    var noop = function () { return Promise.resolve({ data: null, error: null }); };
+    return {
+      auth: {
+        getSession: function () { return Promise.resolve({ data: { session: null } }); },
+        onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () { } } } }; },
+        signInWithPassword: noop, signUp: noop, signOut: noop,
+        getUser: function () { return Promise.resolve({ data: { user: null } }); }
+      },
+      from: function () {
+        return {
+          select: function () { return { eq: function () { return { maybeSingle: noop }; } }; },
+          upsert: noop, update: function () { return { eq: noop }; },
+          delete: function () { return { eq: noop }; }
+        };
+      },
+      rpc: noop
+    };
+  }
+};
+</script>
+</head>
+<body>
+
+<div id="auth" style="display:none"><div class="authbox"><h2>预览</h2></div></div>
+
+<div id="app">
+  <h1>🐄 银河牧场 Idle RPG</h1>
+  <div class="spdwrap" id="spdwrap"></div>
+  <div class="statbar" id="top"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="battleStage" class="battleStage">
+    <canvas id="battleCv" class="battleCv"></canvas>
+    <div class="stageTag">⚔ 2D 战场</div>
+  </div>
+  <div class="panel" id="panel"></div>
+  <div id="log"></div>
+</div>
+
+<div class="modal" id="offModal"><div class="mcard"><h3>离线</h3><div id="offBody"></div></div></div>
+<div class="modal" id="slotPick"><div class="mcard"><h3>槽位</h3><div id="slotBody"></div></div></div>
+<div id="eqMenu" class="ctxMenu" style="display:none"></div>
+<input type="file" id="saveFile" style="display:none">
+
+<script src="../js/00-runtime.js"></script>
+<script src="../js/01-cloud.js"></script>
+<script src="../js/02-admin-cloud.js"></script>
+<script src="../js/03-auth.js"></script>
+<script src="../js/04-items.js"></script>
+<script src="../js/05-definitions.js"></script>
+<script src="../js/06-config-state.js"></script>
+<script src="../js/07-utils-bag.js"></script>
+<script src="../js/08a-equip-names.js"></script>
+<script src="../js/08-equipment.js"></script>
+<script src="../js/09-auto-forge.js"></script>
+<script src="../js/10-attributes.js"></script>
+<script src="../js/11-queue.js"></script>
+<script src="../js/12-combat.js"></script>
+<script src="../js/13-npc-market.js"></script>
+<script src="../js/14-player-market.js"></script>
+<script src="../js/15-leaderboard.js"></script>
+<script src="../js/16-progression.js"></script>
+<script src="../js/17-save.js"></script>
+<script src="../js/18-loop.js"></script>
+<script src="../js/19-ui-common.js"></script>
+<script src="../js/20-ui-help.js"></script>
+<script src="../js/21-ui-panel.js"></script>
+<script src="../js/22-interactions.js"></script>
+<script src="../js/23-battle-scene.js"></script>
+
+<script>
+/* 直接构造一个"战斗中"的状态用于截图 */
+try {
+  loadCfg();
+  newGameState();
+  S.name = "预览玩家";
+  S.style = (new URLSearchParams(location.search).get("st") || "melee");
+  var qm = +(new URLSearchParams(location.search).get("mon") || 3);
+  S.monI = qm; S.monLv = 2;
+  S.monHp = Math.floor(curMon().hp * 0.62);
+  S.hp = Math.floor(P().maxHp * 0.73);
+  S.mp = Math.floor(P().maxMp * 0.5);
+  S.endless = false;
+  S.speed = 3;
+
+  document.getElementById("auth").style.display = "none";
+  document.getElementById("app").style.visibility = "visible";
+
+  /* eq=1：注入几件高阶装备，用于检查锻造页的消耗显示（含 5亿封顶） */
+  if (new URLSearchParams(location.search).get("eq") === "1") {
+    S.reb = 12;
+    S.gold = 800000000;
+    S.eq.weapon=null; S.eq.armor=null; S.eq.helmet=null; S.eq.boots=null; S.eq.gloves=null; S.eq.ring=null;
+    var cases = [
+      { fam:"iron",  reqLv:500, rare:16, plus:20, slot:"weapon" },
+      { fam:"steel", reqLv:475, rare:13, plus:18, slot:"helmet" },
+      { fam:"iron",  reqLv:425, rare:11, plus:15, slot:"armor" },
+      { fam:"leather", reqLv:300, rare:9, plus:10, slot:"boots" },
+      { fam:"iron",  reqLv:120, rare:6, plus:5,  slot:"gloves" },
+      { fam:"iron",  reqLv:15,  rare:0, plus:0,  slot:"ring" }
+    ];
+    cases.forEach(function(c){
+      var e = rollEq(c.fam, c.reqLv, c.slot, 0);
+      e.rare = c.rare; e.plus = c.plus;
+      if (e.slot === "weapon") e.atk = 5000;
+      if (e.slot === "helmet") e.hp = 9000;
+      if (e.slot === "armor") e.def = 800;
+      if (e.slot === "boots") e.hp = 5000;
+      refreshEqName(e);
+      S.eq[c.slot] = e;
+    });
+    S.bagMode = 1;
+  }
+
+  /* only=1：只显示战场，方便放大检查绘制细节 */
+  if (new URLSearchParams(location.search).get("only") === "1") {
+    document.querySelector("h1").style.display = "none";
+    document.getElementById("spdwrap").style.display = "none";
+    document.getElementById("top").style.display = "none";
+    document.getElementById("tabs").style.display = "none";
+    document.getElementById("panel").style.display = "none";
+    document.getElementById("log").style.display = "none";
+    var stg = document.getElementById("battleStage");
+    stg.style.display = "block";
+    stg.style.height = "100vh";
+    stg.style.border = "0";
+    stg.style.borderRadius = "0";
+    var ap = document.getElementById("app");
+    ap.style.padding = "0";
+    ap.style.maxWidth = "none";
+  }
+
+  buildTabs();
+  var tabQ = new URLSearchParams(location.search).get("tab");
+  tab = tabQ ? (TABS.findIndex(function (t) { return t.indexOf(tabQ) >= 0; })) : TABS.indexOf("战斗");
+  if (tab < 0) tab = TABS.indexOf("战斗");
+  renderTop();
+  renderPanel();
+  if (typeof bsShow === "function") bsShow(true);
+
+  /* 让画面里带上攻击与伤害数字。foe=1 时才模拟怪物反击（会触发受击闪白） */
+  var letFoe = new URLSearchParams(location.search).get("foe") === "1";
+  var beats = 0;
+  var iv = setInterval(function () {
+    beats++;
+    if (typeof bsFx !== "function") return;
+    if (beats % 3 === 0) bsFx("heroCrit", 184000);
+    else bsFx("heroHit", 23600);
+    if (letFoe && beats % 4 === 0) bsFx("foeHit", 4800);
+    if (beats > 12) clearInterval(iv);
+  }, 120);
+} catch (e) {
+  document.title = "ERR: " + e.message;
+  console.error(e);
+}
+</script>
+</body>
+</html>

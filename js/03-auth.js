@@ -153,6 +153,7 @@ function authGuest() { doLogin("guest"); showSlotPicker(); }
 function doLogin(u) {
   if (typeof lbReset === "function") lbReset();   // 换账号时清空榜单缓存，避免串到上一个账号
   SLOTDOC = null;                                 // 清空上一个账号的云端存档快照，防止 chooseSlot 把它写进新账号
+  S = null;                                       // 清空内存中的上一个账号状态，必须重新读档/新建
   if (u === "guest") LOGIN_UID = null;            // 游客入口不经过 cloudSignIn，主动解绑云端身份
   CUR = u; LOGGED_IN = true;
   IS_ADMIN = false;
@@ -168,11 +169,12 @@ function doLogin(u) {
     }).catch(() => {});
   }
 }
-function logout() {
-  saveGame(); cloudSignOut();
+async function logout() {
+  try { saveGame(); } catch (e) {}
+  await cloudSignOut();   // ★ 等登出完成再显示登录页，避免与下一次登录并发导致旧会话串档
   if (typeof lbReset === "function") lbReset();
   if (pmSub) { try { sb.removeChannel(pmSub); } catch (e) {} pmSub = null; }
-  CUR = null; LOGGED_IN = false; SLOTDOC = null; IS_ADMIN = false;
+  CUR = null; LOGGED_IN = false; SLOTDOC = null; IS_ADMIN = false; S = null;
   MY_PN = { 1:null, 2:null, 3:null };
   localStorage.removeItem(SES_KEY);
   clearRemember();

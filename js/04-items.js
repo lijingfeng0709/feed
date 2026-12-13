@@ -31,6 +31,7 @@ defIt("longJin","龙筋","🐲","emat",150000);
 defIt("fengYu","凤羽","🪶","emat",200000);
 defIt("daoZe","道则碎片","📜","emat",400000);
 defIt("hunDunJing","混沌晶","🔮","emat",1000000);
+defIt("hunYuan","混元石","🌌","emat",5000000);   /* v1.22：混沌之上的品质升阶材料，3600层+无尽掉落 */
 defIt("xingHui1","星辉砂·微","💠","gold",10000000);
 defIt("xingHui2","星辉砂·耀","🔷","gold",20000000);
 defIt("xingHui3","星辉砂·炽","🔶","gold",40000000);
@@ -40,7 +41,7 @@ defIt("diLingDan","地灵丹","💊","nd",2000);
 defIt("tianYuanDan","天元丹","🏮","nd",20000);
 defIt("yuLing","羽翎","🕊️","wing",300);
 const GOLD_REDEEM = { xingHui1:10000000, xingHui2:20000000, xingHui3:40000000, xingHui4:80000000 };
-const ENDLESS_ONLY = { xingSui:1, yunTie:1, longJin:1, fengYu:1, daoZe:1, hunDunJing:1, xingHui1:1, xingHui2:1, xingHui3:1, xingHui4:1, yaoDan:1, diLingDan:1, tianYuanDan:1, yuLing:1 };
+const ENDLESS_ONLY = { xingSui:1, yunTie:1, longJin:1, fengYu:1, daoZe:1, hunDunJing:1, hunYuan:1, xingHui1:1, xingHui2:1, xingHui3:1, xingHui4:1, yaoDan:1, diLingDan:1, tianYuanDan:1, yuLing:1 };
 const GEM_T = {
   atk:     { n:"攻击宝石", ic:"⚔", ck:"gemAtk" },
   def:     { n:"防御宝石", ic:"🛡", ck:"gemDef" },
@@ -61,7 +62,7 @@ const BELL_SHOP = { critPot:100, invPot:100 };
 const FIXED_SELL = { hpPot10:1000000 };
 /* ★ v1.21.9：本表现在仅作为玩家市场🔔计价的基准价参照——星辉砂已从牛铃商店下架，此处保留其市场定价参照（挂单区间=参照价±50%） */
 const BELL_MAT = {
-  xingSui:5, yunTie:8, longJin:15, fengYu:25, daoZe:40, hunDunJing:70,
+  xingSui:5, yunTie:8, longJin:15, fengYu:25, daoZe:40, hunDunJing:70, hunYuan:150,
   xingHui1:100, xingHui2:200, xingHui3:400, xingHui4:800,
   yaoDan:2, diLingDan:10, tianYuanDan:50, yuLing:2
 };
@@ -69,12 +70,12 @@ const POT_MK = { hitPot:1000000 };
 const matStr = (m) => Object.entries(m).map(([k,v]) => `${IT[k].ic}${IT[k].n}×${v}`).join("＋");
 const RARE_MATS = { xianGu:1, xianYu:1, soul:1, shenShi:1 };
 const MAT_CHAINS = [
-  ["xingSui","yunTie","longJin","fengYu","daoZe","hunDunJing"],
+  ["xingSui","yunTie","longJin","fengYu","daoZe","hunDunJing","hunYuan"],
   ["xianGu","xianYu","soul","shenShi"],
   ["xingHui1","xingHui2","xingHui3","xingHui4"],
   ["yaoDan","diLingDan","tianYuanDan"]
 ];
 const MAT_NEXT = {}, MAT_PREV = {};
 MAT_CHAINS.forEach((ch) => { for (let i = 0; i < ch.length; i++) { if (i < ch.length-1) MAT_NEXT[ch[i]] = ch[i+1]; if (i > 0) MAT_PREV[ch[i]] = ch[i-1]; } });
-const PM_TRADEABLE = /^(milk|starMilk|herb|flax|ore|log|oak|ingot|plank|cloth|bread|cake|spaceCake|tea|coffee|effTea|sage|xianGu|xianYu|soul|shenShi|yaoDan|diLingDan|tianYuanDan|yuLing|xingSui|yunTie|longJin|fengYu|daoZe|hunDunJing|xingHui[1-4]|gem_(atk|def|hp|critDmg)_\d+)$/;
+const PM_TRADEABLE = /^(milk|starMilk|herb|flax|ore|log|oak|ingot|plank|cloth|bread|cake|spaceCake|tea|coffee|effTea|sage|xianGu|xianYu|soul|shenShi|yaoDan|diLingDan|tianYuanDan|yuLing|xingSui|yunTie|longJin|fengYu|daoZe|hunDunJing|hunYuan|xingHui[1-4]|gem_(atk|def|hp|critDmg)_\d+)$/;
 

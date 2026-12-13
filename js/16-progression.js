@@ -85,13 +85,13 @@ function usePill(id, n) {
 /* 翅膀 */
 const WING_NAMES = ["凡羽","灵羽","玄羽","天羽","金羽","圣羽","神羽","鸿蒙之翼","太初之翼","无极之翼","天道之翼","混沌之翼"];
 const WING_FEATHER = [10,30,80,200,500,1200,3000,7000,15000,35000,80000];
-const wingGold = (st) => Math.floor(50000*Math.pow(2.2, st));
+const wingGold = (st) => capGoldCost(Math.floor(50000*Math.pow(2.2, st)));
 function upWing() {
   const w = S.wing;
   if (w.stage >= 12) { log("🕊️ 已达混沌之翼（最高阶）"); return; }
   const need = WING_FEATHER[w.stage], gold = wingGold(w.stage);
   if (bagN("yuLing") < need || S.gold < gold) {
-    log(`🕊️ 升阶材料不足：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${gold.toLocaleString()}💰（现有${Math.floor(S.gold).toLocaleString()}）`);
+    log(`🕊️ 升阶材料不足：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${goldTxt(gold)}💰（现有${Math.floor(S.gold).toLocaleString()}）`);
     return;
   }
   take("yuLing", need); S.gold -= gold;
@@ -116,7 +116,7 @@ const lbTotalLv = () => (S.cumLv||0) + Math.max(0, totalLv() - (S.lbSnapLv||0));
 function canRebirth() { return SK.some((s)=>lv(s.id) >= 100); }
 let rebirthArm = 0;
 function askRebirth() {
-  if (!canRebirth() || S.reb >= 7) return;
+  if (!canRebirth() || S.reb >= REB_MAX) return;
   if (Date.now() - rebirthArm < 5000) {
     rebirthArm = 0;
     rebirth();
@@ -131,7 +131,7 @@ function askRebirth() {
   }, 5200);
 }
 async function rebirth() {
-  if (!canRebirth() || S.reb >= 7) return;
+  if (!canRebirth() || S.reb >= REB_MAX) return;
   const keepOpen = S.lanes.map((l)=>l.open);
   const keepTrash = Object.assign({}, S.autoTrash);
   const keepAutoNext = S.autoNext;
@@ -175,6 +175,27 @@ async function rebirth() {
   log(`🏆 转生累计：🌌终身 ${S.cumFloor.toLocaleString()} 层（本次+${addFloor}）｜⭐终身 ${S.cumLv.toLocaleString()} 级（本次+${addLv}）——已同步排行榜`);
   saveGame();
   try { await cloudSave(); } catch (e) {}
+  tryLbRefresh(true);
+}
+
+/* ★ 管理员「穿越转生」：直接设置当前转生次数，不重置进度/装备
+   用于测试品质解锁与后期数值；同步技能点、名称缓存与榜单 */
+function adminSetReb(v) {
+  if (!isAdmin()) return;
+  v = Math.min(REB_MAX, Math.max(0, Math.floor(+v) || 0));
+  const old = S.reb || 0;
+  if (v === old) { log(`🕳️ 当前已是 ${old} 转，无需穿越`); return; }
+  if (!confirm(`⚠️ 确认将当前存档的转生次数从 ${old} 调整为 ${v}？\n\n`
+    + `· 不重置当前进度、装备、技能与无尽楼层\n`
+    + `· 技能点按公式重置为 ${20 + v*20}（20 + 转生次数×20）\n`
+    + `· 品质解锁上限变为【${RARE_NAMES[Math.min(RARE_NAMES.length-1, 4+v)]}】\n`
+    + `· 怪物增强倍率同步为 ×${Math.pow(1+cfg("rebMonCf"), v).toFixed(2)}`)) return;
+  S.reb = v;
+  S.sp = 20 + v*20;
+  if (S.eq) Object.values(S.eq).forEach((e)=>{ if (e) refreshEqName(e); });
+  saveGame(); renderTop(); renderPanel();
+  log(`🕳️ 穿越转生：${old} 转 → ${v} 转｜技能上限 ${effCap()}｜品质解锁 ${RARE_NAMES[maxRare()]}｜怪物属性 ×${rebCf().toFixed(2)}`);
+  try { cloudSave(); } catch (e) {}
   tryLbRefresh(true);
 }
 

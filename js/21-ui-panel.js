@@ -5,7 +5,14 @@ function renderPanel() {
   buildTabs();
   if (tab >= TABS.length) tab = TABS.length-1;
   const T_ADMIN = TABS.indexOf("管理员"), T_CFG = TABS.indexOf("数值配置"), T_LB = TABS.indexOf("🏆 排行榜"), T_HELP = TABS.indexOf("帮助");
-  $("tabs").innerHTML = TABS.map((t,i)=>`<button class="${i===tab?"active":""}" onclick="tab=${i};renderPanel();pmInitUid();pmFetch();pmFetchMine();lbFetch();fetchMyPnames()">${t}</button>`).join("");
+  /* 2D 战场只在战斗页显示；舞台位于 panel 之外，不受下文 innerHTML 重建影响 */
+  if (typeof bsShow === "function") bsShow(tab === TABS.indexOf("战斗"));
+  $("tabs").innerHTML = TABS.map((t,i)=>{
+    const tp = tabParts(t);
+    return `<button class="${i===tab?"active":""}" title="${t}" onclick="tab=${i};renderPanel();pmInitUid();pmFetch();pmFetchMine();lbFetch();fetchMyPnames()">`
+      + (tp.ic?`<i class="ti">${tp.ic}</i>`:"")
+      + `<span class="tt">${tp.tx}</span></button>`;
+  }).join("");
   const el = $("panel");
   let h = "";
   if (tab === 0) {
@@ -71,7 +78,7 @@ function renderPanel() {
     h += `<div class="row"><span class="name" style="color:#8df">${w.stage?"🕊️ "+WING_NAMES[w.stage-1]:"🕊️ 翅膀未觉醒"}</span><span class="info">当前全属性加成 <b style="color:#fa0">+${w.stage*5}%</b>${w.stage>=12?"｜已达最高阶":""}</span></div>`;
     if (w.stage < 12) {
       const need = WING_FEATHER[w.stage], gold = wingGold(w.stage);
-      h += `<div class="row"><span class="info">升阶 →【${WING_NAMES[w.stage]}】：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${gold.toLocaleString()}💰（现有${Math.floor(S.gold).toLocaleString()}）</span>`
+      h += `<div class="row"><span class="info">升阶 →【${WING_NAMES[w.stage]}】：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${goldTxt(gold)}💰（现有${Math.floor(S.gold).toLocaleString()}）</span>`
         +`<button class="act sm" style="background:#8df" ${(bagN("yuLing")>=need&&S.gold>=gold)?"":"disabled"} onclick="upWing()">⬆️ 升阶</button></div>`;
     }
     h += `<div class="hint">12阶一览：${WING_NAMES.map((n,i)=>`${n}+${(i+1)*5}%`).join(" → ")}｜当前修行总乘算：<b style="color:#fa0">×${((1+nd.lv*0.005)*(1+w.stage*0.05)).toFixed(2)}</b>（内丹×翅膀）</div>`;
@@ -161,6 +168,12 @@ function renderPanel() {
     });
     h += `</div>`;
     h += `<div class="row" style="background:#1c2036">`;
+    [12,13,14,15,16].forEach((r)=>{
+      const cnt = bagEquips().filter((x)=>x.e.rare===r && !x.e.lock).length;
+      h += `<button class="act sm" style="background:#733" ${cnt?"":"disabled"} onclick="batchSalvageHigh(${r})">⚒️分解${RARE_NAMES[r]} ${cnt?`×${cnt}`:"(无)"}</button>`;
+    });
+    h += `</div>`;
+    h += `<div class="row" style="background:#1c2036">`;
     BATCH_TIERS.forEach((t)=>{
       const pv = batchPreview((e)=>e.reqLv <= t);
       h += `<button class="act sm" style="background:#a63" ${pv.cnt?"":"disabled"} onclick="batchSellTier(${t})">💰Lv≤${t} ${pv.cnt?`×${pv.cnt}`:"(无)"}</button>`;
@@ -199,9 +212,9 @@ function renderPanel() {
       const drop = endlessMon(S.floor);
       const seg = Math.floor((S.floor-1)/100);
       const gemL = S.floor >= 1000 ? Math.min(GEM_DROP_CAP, 1+Math.floor((S.floor-1000)/50)) : 0;
-      const fq = S.floor >= 1500 ? Math.min(11, 6 + Math.floor((S.floor-1500)/400)) : 0;
+      const fq = S.floor >= 1500 ? Math.min(RARE_NAMES.length-1, 6 + Math.floor((S.floor-1500)/400)) : 0;
       const qTxt = fq ? `｜<b class="r${Math.min(fq,maxRare())}">${RARE_NAMES[Math.min(fq,maxRare())]}</b>2%` : "";
-      const nmat = S.floor>=3300?"星髓/陨铁/龙筋/凤羽/道则/混沌晶":S.floor>=2900?"星髓/陨铁/龙筋/凤羽/道则":S.floor>=2500?"星髓/陨铁/龙筋/凤羽/天元丹":S.floor>=2100?"星髓/陨铁/龙筋":S.floor>=1800?"星髓/陨铁":S.floor>=1500?"星髓":S.floor>=1000?"地灵丹":"";
+      const nmat = S.floor>=3600?"星髓/陨铁/龙筋/凤羽/道则/混沌晶/混元石":S.floor>=3300?"星髓/陨铁/龙筋/凤羽/道则/混沌晶":S.floor>=2900?"星髓/陨铁/龙筋/凤羽/道则":S.floor>=2500?"星髓/陨铁/龙筋/凤羽/天元丹":S.floor>=2100?"星髓/陨铁/龙筋":S.floor>=1800?"星髓/陨铁":S.floor>=1500?"星髓":S.floor>=1000?"地灵丹":"";
       const sand = S.floor>=1500?`｜💠星辉砂·${["","微","耀","炽","极"][S.floor>=3000?4:S.floor>=2500?3:S.floor>=2000?2:1]} 4%`:"";
       const goldCapped = drop.gold >= ENDLESS_GOLD_CAP;
       h += `<div class="row endless" style="opacity:.85"><span class="info">第 ${seg+1} 大关第 ${(S.floor-1)%100+1} 层｜掉率 <b style="color:#ffd479">${(drop.drop*100).toFixed(0)}%</b>｜档位 <b style="color:#ffd479">Lv${drop.eqLv}</b>｜💰<b style="color:${goldCapped?"#f80":"#ffd479"}">${drop.gold.toLocaleString()}${goldCapped?"（已封顶）":""}</b>/只${S.reb?`｜转生增强 ×${rebCf().toFixed(2)}`:""}｜🧿妖丹5%${S.floor>=300?"｜🕊️羽翎10%":""}${S.floor>=1000?"｜💊地灵丹3%":""}${S.floor>=2500?"｜🏮天元丹2%":""}${gemL?`｜💎宝石≤Lv${gemL} 4%`:S.floor>=1000?"｜💎宝石(封顶Lv25)":""}${qTxt}${nmat?`｜${nmat}`:""}${sand}</span></div>`;
@@ -224,10 +237,9 @@ function renderPanel() {
         +`<div class="bar deadbar"><div style="width:${Math.max(0,(1-left/(RESPAWN_TIME*1000))*100)}%"></div></div>`;
     }
     if (S.buffInvMin > 0) h += `<div class="row" style="background:#152a35;border:1px solid #5cf"><span style="color:#5cf;font-weight:bold">🛉 无敌药水生效中！免疫所有怪物伤害</span><span style="color:#5cf;font-size:16px;font-weight:bold">剩 ${Math.ceil(S.buffInvMin)} 分钟</span></div>`;
-    h += `<div class="hint">👾 目标：${m.ic} <b>${m.n}</b>｜HP ${Math.max(0,S.monHp|0)}/${m.hp}｜攻 ${m.atk}｜奖励 ${m.xp}xp+${m.gold}💰</div>`
-      +`<div class="bar"><div style="width:${Math.max(0,S.monHp/m.hp*100)}%"></div></div>`
-      +`<div class="hint">我的血量 ${Math.max(0,S.hp|0)}/${p.maxHp}｜法力 ${S.mp|0}/${p.maxMp}｜加速 ${S.speed}×</div>`
-      +`<div class="bar"><div class="xp" style="width:${Math.min(100,S.hp/p.maxHp*100)}%"></div></div>`;
+    /* 血条与双方血量已由上方 2D 战场实时绘制，这里只留一行紧凑数值，避免重复占位 */
+    h += `<div class="hint stageHint">👾 <b>${m.ic} ${m.n}</b>｜攻 ${m.atk.toLocaleString()}｜奖励 ${m.xp.toLocaleString()} xp + ${m.gold.toLocaleString()}💰`
+      + `｜我的 ${Math.max(0,S.hp|0).toLocaleString()}/${p.maxHp.toLocaleString()} ❤ · ${S.mp|0}/${p.maxMp} 💧｜加速 ${S.speed}×</div>`;
     h += `<div class="row" style="background:#1a2440;flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="info">🎯 我的属性：</span>`
       +`<span style="color:#ffd479;font-weight:bold">⚔近战命中 ${p.acc.toLocaleString()}</span>`
       +`<span style="color:#ffd479;font-weight:bold">💪近战伤害 ${p.pow.toLocaleString()}</span>`
@@ -343,13 +355,13 @@ function renderPanel() {
   }
   else if (tab === 9) {
     const armed = Date.now() - rebirthArm < 5000;
-    h += `<div class="row"><span class="name">当前：${S.reb}转｜${S.sp}技能点</span><span class="info">${canRebirth()?"✅ 可转生":"❌ 需任一技能100级"}｜技能上限 <b style="color:#fa0">${effCap()}</b>（每转+60）｜品质解锁 <b style="color:#fa0">${RARE_NAMES[maxRare()]}</b>（每转+1档）｜<b style="color:#c5f">怪物属性 ×${rebCf().toFixed(2)}</b>→转后×${Math.pow(1+cfg("rebMonCf"), S.reb+1).toFixed(2)}</span></div>`;
+    h += `<div class="row"><span class="name">当前：${S.reb}转｜${S.sp}技能点</span><span class="info">${canRebirth()?"✅ 可转生":"❌ 需任一技能100级"}｜技能上限 <b style="color:#fa0">${effCap()}</b>（每转+60）｜品质解锁 <b style="color:#fa0">${RARE_NAMES[maxRare()]}</b>（每转+1档）｜<b style="color:#c5f">怪物属性 ×${rebCf().toFixed(2)}</b>${S.reb<REB_MAX?`→转后×${Math.pow(1+cfg("rebMonCf"), S.reb+1).toFixed(2)}`:`（已达 ${REB_MAX} 转上限）`}</span></div>`;
     h += `<div class="row"><span class="name" style="color:#ffd479">🏆 转生 / 每日冲榜都会结算入榜：待结算 +${Math.max(0,(S.lifeBest||0)-(S.lbSnapFloor||0))}层 / +${Math.max(0,totalLv()-(S.lbSnapLv||0))}级 → 终身累计 🌌${lbTotalFloor().toLocaleString()}层 / ⭐${lbTotalLv().toLocaleString()}级</span></div>`;
     h += `<div class="row"><span class="name" style="color:#5c5">🧿 内丹 Lv.${S.neidan.lv}（+${(S.neidan.lv*0.5).toFixed(1)}%）与 🕊️ ${S.wing.stage?WING_NAMES[S.wing.stage-1]:"未觉醒"}（+${S.wing.stage*5}%）将完整保留${spd10Unlocked()?'｜⏩ 10×加速解锁保留':""}</span></div>`;
     h += `<div class="row" style="justify-content:center;padding:12px;flex-direction:column;gap:8px">`
-      +`<button class="act rebBtn" style="background:${armed?"#e55":"#2a5"}" ${canRebirth()&&S.reb<7?"":"disabled"} onclick="askRebirth()">${armed?"⚠️ 确认转生（5秒内再点一次）":"🌀 转生"}</button>`
+      +`<button class="act rebBtn" style="background:${armed?"#e55":"#2a5"}" ${canRebirth()&&S.reb<REB_MAX?"":"disabled"} onclick="askRebirth()">${armed?"⚠️ 确认转生（5秒内再点一次）":"🌀 转生"}</button>`
       +`<span class="info">${armed?'<b style="color:#f80">再次点击红色按钮执行转生</b>':"点击后需5秒内二次确认，防误触（手机通用）"}</span></div>`;
-    h += `<div class="hint">⚠️ 转生会：重置技能/装备/房屋/怪物解锁；怪物属性增强；<b style="color:#fa0">但获得：等级上限+60、解锁下一品质、技能点，且🧿内丹、🕊️翅膀、⏩10×加速解锁完整保留，当期层数/等级永久累计进排行榜</b>。7转后：上限${cfg("skillCap")+420}、品质全解锁（混沌）。</div>`;
+    h += `<div class="hint">⚠️ 转生会：重置技能/装备/房屋/怪物解锁；怪物属性增强；<b style="color:#fa0">但获得：等级上限+60、解锁下一品质、技能点，且🧿内丹、🕊️翅膀、⏩10×加速解锁完整保留，当期层数/等级永久累计进排行榜</b>。${REB_MAX}转后：上限${cfg("skillCap")+REB_MAX*60}、品质全解锁（${RARE_NAMES[RARE_NAMES.length-1]}）。</div>`;
   }
   else if (tab === 10) {
     h += `<div class="hint">🔔 牛铃商店｜当前牛铃：<b style="color:#ffd479">${S.bell}</b>｜✨无尽材料/🧿丹药/🕊️羽翎<b>常年大量供应</b>｜💠星辉砂已下架（仅无尽1500层+掉落，页内可输入数量批量兑换金币）</div>`;
@@ -384,6 +396,7 @@ function renderPanel() {
     h += `<div class="row" style="background:#152035"><span class="name">🪶 凤羽（鸿蒙→无极升阶）</span><span class="info">25🔔/个｜持有${bagN("fengYu")}</span><button class="act sm" style="background:#49f" onclick="buyBell('fengYu',25,bellQty)">×${bellQty} 购买</button></div>`;
     h += `<div class="row" style="background:#152035"><span class="name">📜 道则碎片（无极→天道升阶/Lv425+档）</span><span class="info">40🔔/个｜持有${bagN("daoZe")}</span><button class="act sm" style="background:#49f" onclick="buyBell('daoZe',40,bellQty)">×${bellQty} 购买</button></div>`;
     h += `<div class="row" style="background:#152035"><span class="name">🔮 混沌晶（天道→混沌升阶/Lv500档）</span><span class="info">70🔔/个｜持有${bagN("hunDunJing")}</span><button class="act sm" style="background:#49f" onclick="buyBell('hunDunJing',70,bellQty)">×${bellQty} 购买</button></div>`;
+    h += `<div class="row" style="background:#152035"><span class="name">🌌 混元石（混沌→创世升阶/新品质强化）</span><span class="info">150🔔/个｜持有${bagN("hunYuan")}</span><button class="act sm" style="background:#49f" onclick="buyBell('hunYuan',150,bellQty)">×${bellQty} 购买</button></div>`;
     h += `<div class="hint" style="color:#da5;margin-top:6px">━━━━━ 💠 星辉砂（v1.21.9起商店不再出售，可批量兑换金币）━━━━━</div>`;
     h += `<div class="row" style="background:#2a2013"><span class="name">💠 兑换数量</span><input type="number" min="1" value="${xhQty}" onchange="xhQty=Math.max(1,+this.value|0)" style="width:70px">`
       +`<span class="info">个｜对下方四种星辉砂生效｜数量超出持有量时自动按全部兑换｜仅无尽1500层+掉落（4%）获取｜🤝玩家市场可交易</span></div>`;
@@ -428,6 +441,10 @@ function renderPanel() {
     h += `<div class="hint">👑 管理员面板（仅管理员可见）｜当前存档槽 ${curSlot}</div>`
       +`<div class="row"><span class="name">💰 金币</span><input type="number" value="${S.gold|0}" onchange="S.gold=Math.max(0,+this.value);saveGame()"> <span class="name">🔔 牛铃</span><input type="number" value="${S.bell}" onchange="S.bell=Math.max(0,+this.value);saveGame()"> <span class="name">⏩ 加速</span><select onchange="setSpd(+this.value)">`+SPEEDS.map((v)=>`<option value="${v}" ${S.speed===v?"selected":""}>${v}×</option>`).join("")+`</select></div>`;
     h += `<div class="row"><span class="name">🧿 内丹等级</span><input type="number" min="0" max="${ND_MAX_LV}" value="${S.neidan.lv}" onchange="S.neidan.lv=Math.min(${ND_MAX_LV},Math.max(0,+this.value|0));S.neidan.xp=0;saveGame();renderTop();renderPanel()"> <span class="name">🕊️ 翅膀阶数</span><input type="number" min="0" max="12" value="${S.wing.stage}" onchange="S.wing.stage=Math.min(12,Math.max(0,+this.value|0));saveGame();renderTop();renderPanel()"> <span class="info">当前：内丹+${(S.neidan.lv*0.5).toFixed(1)}%｜翅膀+${S.wing.stage*5}%</span></div>`;
+    h += `<div class="row" style="background:#211a33;border:1px solid #a6f5"><span class="name" style="color:#c5f">🕳️ 穿越转生</span>`
+      +`<span class="info">转生次数</span><input id="adReb" type="number" min="0" max="${REB_MAX}" value="${S.reb}" style="width:60px">`
+      +`<button class="act sm" style="background:#a6f" onclick="adminSetReb(+$('adReb').value)">🕳️ 穿越</button>`
+      +`<span class="info">直接设置 0~${REB_MAX} 转（不重置进度/装备）｜当前品质解锁 <b style="color:#fa0">${RARE_NAMES[maxRare()]}</b>｜技能上限 <b style="color:#fa0">${effCap()}</b></span></div>`;
     h += `<div class="row"><span class="name">🏆 累计成绩</span><span class="info">🌌累计无尽层数</span><input type="number" min="0" value="${S.cumFloor||0}" onchange="S.cumFloor=Math.max(0,+this.value|0);saveGame();renderTop();renderPanel()"> <span class="info">⭐累计总等级</span><input type="number" min="0" value="${S.cumLv||0}" onchange="S.cumLv=Math.max(0,+this.value|0);saveGame();renderTop();renderPanel()"> <span class="info">当世最高层</span><input type="number" min="0" value="${S.lifeBest||0}" onchange="S.lifeBest=Math.max(0,+this.value|0);saveGame();renderTop();renderPanel()"> <span class="info">已结算快照 🌌/⭐</span><input type="number" min="0" value="${S.lbSnapFloor||0}" onchange="S.lbSnapFloor=Math.max(0,+this.value|0);saveGame()"><input type="number" min="0" value="${S.lbSnapLv||0}" onchange="S.lbSnapLv=Math.max(0,+this.value|0);saveGame()"> <span class="info">排行榜数据（转生/冲榜时结算，快照用于防重复累加）</span></div>`;
     h += `<div class="hint" style="color:#5cf;margin-top:8px">━━━━━ 💰 账号充值 / 装备发放（写入云端槽1，对方强制下线重登生效）━━━━━</div>`
       +`<div class="row" style="background:#152035;border:1px solid #5cf"><span class="name" style="color:#5cf">👤 目标账号</span>`

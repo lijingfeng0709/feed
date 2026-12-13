@@ -16,13 +16,16 @@ function simCore(sec) {
 function loop() {
   if (!LOGGED_IN || !S) return;
   const now = Date.now();
-  const real = Math.min((now-S.lastTick)/1000, 5);
+  let real = (now - (S.lastTick || now)) / 1000;
+  if (!isFinite(real) || real < 0) real = 0;   /* 时钟回拨 / lastTick 损坏时不让主循环卡死 */
+  real = Math.min(real, 5);
   S.lastTick = now;
   saveT += real;
   if (saveT > 5) { saveT = 0; saveGame(); }
   afT += real;
   if (afT >= 1) { afT = 0; autoForgeTick(); }
   simAcc += real*(S.speed||1);
+  if (!isFinite(simAcc)) simAcc = 0;
   let iter = 0;
   while (simAcc >= 1 && iter < 120) { simCore(1); simAcc -= 1; iter++; }
   if (iter >= 120) simAcc = 0;

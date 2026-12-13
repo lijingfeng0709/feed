@@ -6,7 +6,7 @@ const $ = (i) => document.getElementById(i);
 const lv = (id) => S.skills[id].lv;
 const totalLv = () => SK.reduce((a,s)=>a+lv(s.id),0);
 const effCap = () => cfg("skillCap") + (S ? (S.reb||0) : 0) * 60;
-function maxRare() { return Math.min(11, 4 + (S ? (S.reb||0) : 0)); }
+function maxRare() { return Math.min(RARE_NAMES.length-1, 4 + (S ? (S.reb||0) : 0)); }
 function maxCombatLv() { let m = 0; for (const k of COMBAT_SK) m = Math.max(m, lv(k)); return m; }
 function log(m) {
   const e = $("log"); if (!e) return;
@@ -70,6 +70,18 @@ function addEq(e, skipAuto) {
   S.slotMap[k] = e; return true;
 }
 function findEqKey(uidNum) { for (const k in S.slotMap) { const v = S.slotMap[k]; if (v && typeof v === "object" && v.uid === uidNum) return k; } return null; }
+/* 存档内最大装备 uid：云端旧档未保存 uid 时据此续号，避免新掉落与旧装备 uid 撞车 */
+function maxEqUid(sv) {
+  let m = 0;
+  const scan = (e)=>{ if (e && typeof e === "object" && e.uid > m) m = e.uid; };
+  const s = sv || (typeof S !== "undefined" ? S : null);
+  if (!s) return 0;
+  const sm = s.slotMap || {};
+  for (const k in sm) scan(sm[k]);
+  const eq = s.eq || {};
+  for (const k in eq) scan(eq[k]);
+  return m;
+}
 function getEq(ref) {
   if (typeof ref === "string" && ref.slice(0,2) === "w:") return S.eq[ref.slice(2)] || null;
   const k = findEqKey(ref); return k ? S.slotMap[k] : null;

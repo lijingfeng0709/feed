@@ -28,7 +28,7 @@ function autoForgeTick() {
     const stop = (msg) => { t.on = false; log(`🎯 自动锻造停止：${eqName(e)} —— ${msg}`); renderPanel(); };
     if (e.plus < t.plus) {
       const ef = enhFullCost(e);
-      if (!canAfford(ef.mats, ef.gold)) return stop(`强化材料不足（需 ${matStr(ef.mats)}＋${ef.gold.toLocaleString()}💰）`);
+      if (!canAfford(ef.mats, ef.gold)) return stop(`强化材料不足（需 ${matStr(ef.mats)}＋${goldTxt(ef.gold)}💰）`);
       payCost(ef.mats, ef.gold);
       addXp("enh", 50+e.plus*20);
       if (Math.random() < enhRate(e)) { e.plus++; log(`🎯 自动强化成功 → ${eqName(e)}`); }
@@ -38,7 +38,7 @@ function autoForgeTick() {
     if (e.rare < t.rare && e.rare < maxRare()) {
       const c = QUAL[e.rare];
       if (!c) return stop("已达最高品质，无法再升阶");
-      if (!canAfford(c.mats, c.gold)) return stop(`升阶材料不足（需 ${matStr(c.mats)}＋${c.gold.toLocaleString()}💰）`);
+      if (!canAfford(c.mats, c.gold)) return stop(`升阶材料不足（需 ${matStr(c.mats)}＋${goldTxt(c.gold)}💰）`);
       payCost(c.mats, c.gold);
       addXp("enh", 80+e.rare*60);
       if (Math.random() < qualRate(e.rare)) {
@@ -59,7 +59,7 @@ function autoForgeTick() {
       if (c.to > t.tier) {
         /* 下一档超过目标档：视为完成 */
       } else {
-        if (!canAfford(c.mats, c.gold)) return stop(`升级材料不足（需 ${matStr(c.mats)}＋${c.gold.toLocaleString()}💰）`);
+        if (!canAfford(c.mats, c.gold)) return stop(`升级材料不足（需 ${matStr(c.mats)}＋${goldTxt(c.gold)}💰）`);
         payCost(c.mats, c.gold);
         addXp("enh", 100+tierIdx(e.reqLv)*80);
         if (Math.random() < tierRate(e)) {

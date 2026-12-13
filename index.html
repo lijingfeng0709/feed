@@ -8,6 +8,7 @@
 <script>if(!window.supabase){document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');}</script>
 <script>if(!window.supabase){document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/supabase.min.js"><\/script>');}</script>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/theme-2d.css">
 </head>
 <body>
 
@@ -40,6 +41,13 @@
   <div class="spdwrap" id="spdwrap"></div>
   <div class="statbar" id="top"></div>
   <div class="tabs" id="tabs"></div>
+
+  <!-- 2D 战斗舞台：位于 panel 之外，避免 renderPanel 每秒重建 innerHTML 时被销毁 -->
+  <div id="battleStage" class="battleStage">
+    <canvas id="battleCv" class="battleCv"></canvas>
+    <div class="stageTag">⚔ 2D 战场</div>
+  </div>
+
   <div class="panel" id="panel"></div>
   <div id="log"></div>
 </div>
@@ -91,6 +99,7 @@
   20-ui-help.js       L3028-3116  帮助页
   21-ui-panel.js      L3117-3639  面板渲染 renderPanel / render
   22-interactions.js  L3640-3916  页面交互函数（onclick 入口）
+  23-battle-scene.js  新增         2D 战斗舞台（Canvas 横版自动对战，独立 rAF，零素材）
   99-boot.js          L3917-3921  启动：loadCfg() + initAuth()
   维护提示：新增函数放入对应模块；顶层立即执行的常量（如 POT_ITEMS）必须排在被引用模块之后。
 -->
@@ -118,6 +127,7 @@
 <script src="js/20-ui-help.js"></script>
 <script src="js/21-ui-panel.js"></script>
 <script src="js/22-interactions.js"></script>
+<script src="js/23-battle-scene.js"></script>
 <script src="js/99-boot.js"></script>
 </body>
 </html>

@@ -3,6 +3,8 @@
    ★ 模块 M：战斗引擎
    ============================================================ */
 let atkCd = 0, monCd = 0, lastFloorLog = 0;
+/* 2D 战场视觉事件桥：舞台模块未加载时静默跳过，绝不影响战斗数值与流程 */
+const bfx = (k, v) => { if (typeof bsFx === "function") bsFx(k, v); };
 function tickPots(dt) {
   const p = P();
   for (const slot of S.pots) {
@@ -27,7 +29,10 @@ function tickPots(dt) {
       else { S.buffCd = b.v; S.buffCdMin = b.mm; }
       used = true;
     }
-    if (used) log(`🧪 消耗品格子自动使用 ${it.n}`);
+    if (used) {
+      log(`🧪 消耗品格子自动使用 ${it.n}`);
+      if (it.heal || it.hpPct) bfx("heal", it.heal || Math.round(p.maxHp * it.hpPct));
+    }
   }
 }
 function tickCombat(dt) {
@@ -37,7 +42,7 @@ function tickCombat(dt) {
   const p = P();
   S.hp = Math.min(S.hp, p.maxHp); S.mp = Math.min(S.mp, p.maxMp);
   tickPots(dt);
-  if (S.deadUntil > 0) { if (isDead()) return; reviveNow(); log(`✨ 复活完成！血量法力已回满，继续战斗。`); }
+  if (S.deadUntil > 0) { if (isDead()) return; reviveNow(); log(`✨ 复活完成！血量法力已回满，继续战斗。`); bfx("revive"); }
   if (S.hp < p.maxHp*S.autoHp/100 && bagN("bread")) { take("bread",1); S.hp = Math.min(p.maxHp,S.hp+IT.bread.heal); return; }
   if (S.hp < p.maxHp*S.autoHp/100 && bagN("cake")) { take("cake",1); S.hp = Math.min(p.maxHp,S.hp+IT.cake.heal); return; }
   if (S.mp < p.maxMp*S.autoMp/100 && bagN("coffee")) { take("coffee",1); S.mp = Math.min(p.maxMp,S.mp+IT.coffee.mp); return; }
@@ -49,7 +54,9 @@ function tickCombat(dt) {
       S.floorStart = Date.now();
       log(`💀 你在无尽模式被 ${m.n} 击倒！${RESPAWN_TIME}秒后复活，层数 ${old}→${S.floor}（-5）`);
     } else { log(`💀 你被 ${m.n} 击倒了！${RESPAWN_TIME}秒后复活…`); }
-    S.monHp = curMon().hp; return;
+    S.monHp = curMon().hp;
+    bfx("heroDie");
+    return;
   }
   if (S.endless) {
     if (!S.floorStart) S.floorStart = Date.now();
@@ -77,22 +84,27 @@ function tickCombat(dt) {
     const hitOk = (S.buffHitMin > 0) || (Math.random() < hitRate(myAcc, mEv));
     if (hitOk) {
       let dmg = Math.max(1, Math.floor(p.pow*(0.8+Math.random()*0.4)));
+      let crit = false;
       if (Math.random()*100 < p.crit) {
         dmg = Math.max(1, Math.floor(dmg*cdm/100));
+        crit = true;
         if (dmg > m.hp*0.5) log(`💥 暴击！造成 ${dmg} 伤害（暴伤 ${cdm}%${S.buffCdMin>0?"（神水加成中）":""}）`);
       }
       S.monHp -= dmg;
+      bfx(crit ? "heroCrit" : "heroHit", dmg);
       if (p.ls > 0) S.hp = Math.min(p.maxHp, S.hp + Math.max(1, Math.floor(p.maxHp*p.ls/100)));
       if (S.monHp <= 0) { killMon(m, q, cl); break; }
-    }
+    } else bfx("heroMiss");
   }
   if (monCd <= 0 && S.monHp > 0 && !isDead()) {
     monCd = 1.8;
     if (S.buffInvMin > 0) return;
     if (Math.random() < hitRate(m.atk, p.eva)) {
-      S.hp -= Math.max(1, Math.floor(m.atk*(1-dmgReduce(p.def, m.atk))*(0.8+Math.random()*0.4)));
+      const md = Math.max(1, Math.floor(m.atk*(1-dmgReduce(p.def, m.atk))*(0.8+Math.random()*0.4)));
+      S.hp -= md;
       if (S.hp <= 0) S.hp = 0;
-    }
+      bfx("foeHit", md);
+    } else bfx("foeMiss");
   }
 }
 function dropRareMat(f) {
@@ -107,7 +119,7 @@ function dropRareMat(f) {
     const id = `gem_${t}_${l}`;
     if (addIt(id,1)) log(`💎 无尽第${f}层掉落 ${IT[id].n}（+${gemVal(t,l)}${t==="critDmg"?"%":""}${l>=GEM_DROP_CAP?"｜掉落已封顶，更高只能合成":""}）！`);
   }
-  const NM = [[1500,"xingSui",0.05],[1800,"yunTie",0.04],[2100,"longJin",0.03],[2500,"fengYu",0.025],[2900,"daoZe",0.02],[3300,"hunDunJing",0.015]];
+  const NM = [[1500,"xingSui",0.05],[1800,"yunTie",0.04],[2100,"longJin",0.03],[2500,"fengYu",0.025],[2900,"daoZe",0.02],[3300,"hunDunJing",0.015],[3600,"hunYuan",0.012]];
   for (const [min,id,ch] of NM) {
     if (f >= min && Math.random() < ch) { if (addIt(id,1)) log(`✨ 无尽第${f}层掉落 ${IT[id].ic}${IT[id].n}×1！（高级锻造材料）`); }
   }
@@ -145,7 +157,7 @@ function dropEq(m) {
   const e = rollEq(fam, m.eqLv, null, m.rb);
   let rr = rollHighRare(m.i < 10000 ? m.i : 99);
   if (S.endless && S.floor >= 1500 && Math.random() < 0.02) {
-    const fq = Math.min(11, 6 + Math.floor((S.floor-1500)/400));
+    const fq = Math.min(RARE_NAMES.length-1, 6 + Math.floor((S.floor-1500)/400));
     const q = Math.min(fq, maxRare());
     if (q > rr) rr = q;
   }
@@ -159,6 +171,7 @@ function dropEq(m) {
 }
 function killMon(m, q, lane) {
   S.gold += m.gold; q.n--;
+  bfx("kill");
   const st = S.style;
   if (st === "melee") { addXp("acc", m.xp*0.5); addXp("pow", m.xp*0.5); }
   if (st === "ranged") { addXp("rng", m.xp); addXp("acc", m.xp*0.15); }

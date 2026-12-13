@@ -3,6 +3,19 @@
    ★ 模块 R：UI 渲染
    ============================================================ */
 let TABS = [];
+/* 页签图标：仅用于显示，TABS 原始字符串保持纯净，
+   因为 renderPanel 依赖 TABS.indexOf("管理员") 等做索引判断 */
+const TAB_ICON = {
+  "队列": "📋", "角色": "🧙", "修行": "🧘", "背包": "🎒", "战斗": "⚔️",
+  "市场": "🏪", "锻造": "🔨", "房屋": "🏠", "任务": "📜", "转生": "🌀",
+  "牛铃商店": "🔔", "账号": "👤", "管理员": "👑", "数值配置": "⚙️", "帮助": "❓"
+};
+/* 拆出字符串开头的 emoji（如 "🏆 排行榜" → {ic:"🏆", tx:"排行榜"}） */
+function tabParts(t) {
+  const m = String(t).match(/^([\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]+)\s*(.+)$/u);
+  if (m && m[2]) return { ic: m[1].replace(/\uFE0F/g, ""), tx: m[2] };
+  return { ic: TAB_ICON[t] || "", tx: t };
+}
 function buildTabs() {
   TABS = ["队列","角色","修行","背包","战斗","市场","锻造","房屋","任务","转生","牛铃商店","账号"];
   if (isAdmin()) TABS.push("管理员","数值配置");
@@ -44,7 +57,7 @@ function renderTop() {
     +`<div>总等级 <b>${totalLv()}</b></div><div>❤️ <b>${Math.max(0,S.hp|0)}/${p.maxHp}</b></div><div>💧 <b>${S.mp|0}/${p.maxMp}</b></div>`
     +deadTag+endTag+atTag+xpTag+hitTag+cdTag+invTag
     +`<div>🧿 <b>Lv${S.neidan.lv}</b></div><div>🕊️ <b>+${S.wing.stage*5}%</b></div>`
-    +`<div>🎒 <b>${usedSlots()}</b>格</div><div>✨ <b>Lv${lv("enh")}</b></div><div>🌀 <b>${S.reb}</b>/7<span style="color:#889">（上限${effCap()}｜品质${RARE_NAMES[maxRare()]}）</span></div>`
+    +`<div>🎒 <b>${usedSlots()}</b>格</div><div>✨ <b>Lv${lv("enh")}</b></div><div>🌀 <b>${S.reb}</b>/${REB_MAX}<span style="color:#889">（上限${effCap()}｜品质${RARE_NAMES[maxRare()]}）</span></div>`
     +`<div>🏆 <b>累计${lbTotalFloor().toLocaleString()}层/${lbTotalLv().toLocaleString()}级</b><span style="color:#889">（含当世·转生或冲榜入榜）</span></div>`
     +`<div>🗺️ <b>${Object.keys(S.kills).length}/500</b></div><div style="color:#f80">👹 <b>${diff().toFixed(1)}×</b></div>`;
 }
@@ -60,13 +73,13 @@ function forgeRow(e, ref) {
   let h = `<div class="row"><span class="name r${e.rare}" title="${eqFullTitle(e)}">${ic} ${eqNameFull(e)}</span>`
     +`<span class="info">【${RARE_NAMES[e.rare]}·${nameBandName(e.reqLv)}·Lv${e.reqLv}档】${eqValStr(e)}</span></div>`;
   h += `<div class="row" style="background:#1c2036;margin-left:14px">`
-    +`<span class="info">🔨 强化 ${e.plus}/${ENH_MAX}：${maxed?"已满":`${matStr(ef.mats)}＋${ef.gold}💰｜${(r*100).toFixed(0)}%｜失败不掉级`}</span>`
+    +`<span class="info">🔨 强化 ${e.plus}/${ENH_MAX}：${maxed?"已满":`${matStr(ef.mats)}＋${goldTxt(ef.gold)}💰｜${(r*100).toFixed(0)}%｜失败不掉级`}</span>`
     +`<button class="act sm" ${maxed||!canAfford(ef.mats,ef.gold)?"disabled":""} onclick="doEnh(${ra});renderPanel()">强化</button>`
-    +`<span class="info">🏆 升阶：${qMaxed?(e.rare>=11?"混沌已是最高":`已达转生解锁上限【${RARE_NAMES[maxRare()]}】`):`${matStr(qc.mats)}＋${qc.gold}💰｜${(qualRate(e.rare)*100).toFixed(0)}%`}</span>`
+    +`<span class="info">🏆 升阶：${qMaxed?(e.rare>=RARE_NAMES.length-1?`${RARE_NAMES[e.rare]}已是最高`:`已达转生解锁上限【${RARE_NAMES[maxRare()]}】`):`${matStr(qc.mats)}＋${goldTxt(qc.gold)}💰｜${(qualRate(e.rare)*100).toFixed(0)}%`}</span>`
     +`<button class="act sm" style="background:#a6f" ${qMaxed||!canAfford(qc.mats,qc.gold)?"disabled":""} onclick="upQuality(${ra})">升阶</button>`
     +`</div>`;
   h += `<div class="row" style="background:#1c2036;margin-left:14px">`
-    +`<span class="info">⬆️ 装备升级：${uc?(upBlock?`❌ 下一档 Lv${uc.to} 需 ${e.slot==="weapon"?"单项战斗":"战斗均"}Lv≥${uc.to}（当前 ${tierWearLv(e)}），先练战斗技能`:`Lv${e.reqLv}→Lv${uc.to}档｜<b style="color:#f80">${(ur*100).toFixed(0)}%</b>｜${matStr(uc.mats)}＋${uc.gold}💰`):`已达 Lv${EQ_MAX_LV} 满档`}</span>`
+    +`<span class="info">⬆️ 装备升级：${uc?(upBlock?`❌ 下一档 Lv${uc.to} 需 ${e.slot==="weapon"?"单项战斗":"战斗均"}Lv≥${uc.to}（当前 ${tierWearLv(e)}），先练战斗技能`:`Lv${e.reqLv}→Lv${uc.to}档｜<b style="color:#f80">${(ur*100).toFixed(0)}%</b>｜${matStr(uc.mats)}＋${goldTxt(uc.gold)}💰`):`已达 Lv${EQ_MAX_LV} 满档`}</span>`
     +`<button class="act sm" style="background:#2a5" ${!uc||upBlock||!canAfford(uc.mats,uc.gold)?"disabled":""} onclick="upTier(${ra})">升级</button>`
     +`</div>`;
   const holes = e.holes||0;
@@ -83,7 +96,7 @@ function forgeRow(e, ref) {
       }
     } else h += `<span class="gemCell" style="border-color:#333;color:#555">🔒未打孔</span>`;
   }
-  if (holes < EQ_HOLES_MAX) h += `<button class="act sm" style="background:#a6f" onclick="punchEq(${ra})">🔨打孔（${matStr(pc.mats)}＋${pc.gold.toLocaleString()}💰）</button>`;
+  if (holes < EQ_HOLES_MAX) h += `<button class="act sm" style="background:#a6f" onclick="punchEq(${ra})">🔨打孔（${matStr(pc.mats)}＋${goldTxt(pc.gold)}💰）</button>`;
   h += `</div></div>`;
   return h;
 }
@@ -158,10 +171,10 @@ function openEqMenu(key, ev) {
   const okWear = canWear(e);
   let h = `<div style="padding:4px 6px;color:#ffd479;font-size:12px;font-weight:bold" class="r${e.rare}">${EQIC[e.slot]} ${eqNameFull(e)}</div>`
     +`<div style="padding:0 6px 4px;color:#889;font-size:10px">【${RARE_NAMES[e.rare]}·${nameBandName(e.reqLv)}·Lv${e.reqLv}档】${eqValStr(e)}</div>`
-    +`<button onclick="hideEqMenu();doEnh(${ra});renderPanel()" ${e.plus>=ENH_MAX||!canAfford(ef.mats,ef.gold)?"disabled":""}>🔨 强化（${e.plus>=ENH_MAX?"已满":(enhRate(e)*100).toFixed(0)+"%｜"+ef.gold+"💰"}）</button>`
-    +`<button onclick="hideEqMenu();upQuality(${ra})" ${qMaxed||!qc||!canAfford(qc.mats,qc.gold)?"disabled":""}>🏆 升阶（${qMaxed?(e.rare>=11?"最高":"转生解锁上限"):(qualRate(e.rare)*100).toFixed(0)+"%｜"+qc.gold+"💰"}）</button>`
+    +`<button onclick="hideEqMenu();doEnh(${ra});renderPanel()" ${e.plus>=ENH_MAX||!canAfford(ef.mats,ef.gold)?"disabled":""}>🔨 强化（${e.plus>=ENH_MAX?"已满":(enhRate(e)*100).toFixed(0)+"%｜"+goldTxt(ef.gold)+"💰"}）</button>`
+    +`<button onclick="hideEqMenu();upQuality(${ra})" ${qMaxed||!qc||!canAfford(qc.mats,qc.gold)?"disabled":""}>🏆 升阶（${qMaxed?(e.rare>=RARE_NAMES.length-1?"最高":"转生解锁上限"):(qualRate(e.rare)*100).toFixed(0)+"%｜"+goldTxt(qc.gold)+"💰"}）</button>`
     +`<button onclick="hideEqMenu();upTier(${ra})" ${!uc||!canWearAt(e,uc.to)||!canAfford(uc.mats,uc.gold)?"disabled":""}>⬆️ 升级档位（${uc?(canWearAt(e,uc.to)?"→Lv"+uc.to+"｜"+(tierRate(e)*100).toFixed(0)+"%":"需"+(e.slot==="weapon"?"单项":"均")+"Lv"+uc.to+"🔒"):"已满档"}）</button>`
-    +`<button onclick="hideEqMenu();punchEq(${ra})" ${(e.holes||0)>=EQ_HOLES_MAX||!canAfford(pc.mats,pc.gold)?"disabled":""}>🔨 打孔（${(e.holes||0)>=EQ_HOLES_MAX?"已满4孔":pc.gold.toLocaleString()+"💰"}）</button>`
+    +`<button onclick="hideEqMenu();punchEq(${ra})" ${(e.holes||0)>=EQ_HOLES_MAX||!canAfford(pc.mats,pc.gold)?"disabled":""}>🔨 打孔（${(e.holes||0)>=EQ_HOLES_MAX?"已满4孔":goldTxt(pc.gold)+"💰"}）</button>`
     +(okWear?`<button onclick="hideEqMenu();equipIt(${ra})">⚔️ 穿戴</button>`:`<button disabled>⚔️ 穿戴（${wearNeedTxt(e)}）</button>`)
     +`<div class="sep"></div>`
     +`<button onclick="hideEqMenu();selSlot='${key}';renderPanel()" style="color:#5c5;border-color:#5c5">🎯 自动锻造设置（在下方详情行）</button>`
