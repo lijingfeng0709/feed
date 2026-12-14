@@ -9,7 +9,9 @@ ctx.globalThis = ctx;
 ctx.S = { reb: 0 };
 vm.createContext(ctx);
 
-let code = fs.readFileSync(path.join(__dirname, "../js/08-equipment.js"), "utf8");
+/* 08 依赖 07b-team.js 的属性表（STA/DIM_KEYS），先加载；07b 顶层只有声明，无副作用 */
+let code = fs.readFileSync(path.join(__dirname, "../js/07b-team.js"), "utf8");
+code += "\n" + fs.readFileSync(path.join(__dirname, "../js/08-equipment.js"), "utf8");
 code += "\nglobalThis.__out = { QUAL, UPGRADE, enhCost, enhFullCost, extCost, punchCost, capGoldCost, goldTxt, GOLD_COST_CAP, LV_TIERS };";
 vm.runInContext(code, ctx, { filename: "08-equipment.js" });
 const O = ctx.__out;

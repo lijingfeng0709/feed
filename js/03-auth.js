@@ -44,7 +44,14 @@ function clearRemember() { localStorage.removeItem(REM_KEY); }
 function showAuth() {
   $("auth").classList.remove("hide");
   $("app").style.visibility = "hidden";
-  $("aCloud").innerHTML = CLOUD_ON() ? '<span class="cloudOk">☁️ 云存档已连接</span>' : '<span class="cloudNo">☁️ 云存档未连接（检查网络）</span>';
+  $("aCloud").innerHTML = cloudStateText();
+  // 真实探测一次：库加载成功 ≠ 云端可用（Supabase 项目暂停时 CDN 正常、接口 522）
+  try {
+    cloudProbe().then(() => {
+      const el = $("aCloud");
+      if (el && !$("auth").classList.contains("hide")) el.innerHTML = cloudStateText();
+    });
+  } catch (e) {}
 }
 function hideAuth() { $("auth").classList.add("hide"); $("app").style.visibility = "visible"; }
 function authUI() {
@@ -64,6 +71,7 @@ async function authGo() {
   if (aMode === "login") {
     if (!u) { authMsg("❌ 请输入用户名"); return; }
     authMsg("⏳ 正在登录并同步云端存档…", true);
+    CLOUD_LAST_ERR = "";
     let ok = false, errMsg = "";
     try {
       ok = await cloudSignIn(u, p);
@@ -80,11 +88,20 @@ async function authGo() {
         try { await cloudSignOut(); } catch (e) {}
         ok = true;
         log("ℹ️ 云端登录未成功，已用本地账号记录进入（离线模式，云同步暂不可用）");
+        log("ℹ️ 原因：" + (CLOUD_LAST_ERR || cloudErrText(errMsg)));
       } else if (localAcc && localAcc.ph !== undefined) {
-        authMsg("❌ 密码错误" + (errMsg ? "（云端提示：" + errMsg + "）" : ""), false);
+        authMsg("❌ 密码错误" + (CLOUD_LAST_ERR ? "（云端提示：" + CLOUD_LAST_ERR + "）" : ""), false);
         return;
       } else {
-        authMsg("❌ 登录失败" + (errMsg ? "：" + errMsg : "：账号不存在或云端不可用"), false);
+        // ★ 不再用「账号不存在或云端不可用」把真实原因盖掉：云端挂了和密码错必须能分清
+        const why = CLOUD_LAST_ERR || cloudErrText(errMsg);
+        authMsg("❌ 登录失败：" + why, false);
+        log("ℹ️ 登录失败原因：" + why);
+        if (/云端服务连不上|不可用|连不上/.test(why)) {
+          log("ℹ️ 这不是你的账号问题：云端暂时连不上，可先点「游客试玩」在本机继续玩，云端恢复后再登录同步");
+        } else {
+          log("ℹ️ 提示：用户名要填注册时用的那个（不是玩家名字/昵称）；换新设备首次登录同样需要云端可用");
+        }
         return;
       }
     }
@@ -94,6 +111,7 @@ async function authGo() {
     setTimeout(showSlotPicker, 300);
   } else {
     const pn = $("aPname").value.trim();
+    CLOUD_LAST_ERR = "";
     if (u.length < 2) { authMsg("❌ 用户名至少2个字符"); return; }
     if (!PN_RE.test(pn)) { authMsg("❌ 玩家名字需2~10位中文/字母/数字/下划线（排行榜显示，全服唯一）"); return; }
     if (p.length < 6) { authMsg("❌ 密码至少6位（云端账号要求）"); return; }
@@ -116,8 +134,7 @@ async function authGo() {
       return;
     }
     if (!ok) {
-      const cur = $("aMsg").textContent || "";
-      if (!cur || cur.indexOf("⏳") === 0) authMsg("❌ 云端注册失败，请检查网络后重试", false);
+      authMsg("❌ 注册失败：" + (CLOUD_LAST_ERR || "云端无响应，请稍后重试"), false);
       return;
     }
     try { await cloudSignIn(u, p); } catch (e) {}

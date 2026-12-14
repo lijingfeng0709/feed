@@ -104,23 +104,27 @@ function drinkItem(id) { if (isDead()) { log("💀 死亡状态无法使用物�
 function equipIt(eqUid) {
   const k = findEqKey(eqUid); if (!k) return;
   const e = S.slotMap[k];
-  if (!canWear(e)) { log(`穿戴条件不足：${wearNeedTxt(e)}`); return; }
-  const old = S.eq[e.slot];
+  const hi = eqHero | 0;
+  if (!canWearHero(e, hi)) { log(`穿戴条件不足（${heroDef(hi).n}）：${wearTxtHero(e, hi)}`); return; }
+  const eq = heroEq(hi);
+  const old = eq[e.slot];
   delete S.slotMap[k];
   if (old) addEq(old, true);
-  S.eq[e.slot] = e;
-  S.hp = Math.min(S.hp, P().maxHp);
+  eq[e.slot] = e;
+  const p = P(hi);
+  setHeroHp(hi, Math.min(heroHp(hi), p.maxHp));
   if (selSlot === k) selSlot = null;
-  log(`已装备 ${eqName(e)}${e.auto&&e.auto.on?"（该装备的自动锻造已随之停止——自动锻造仅支持背包装备）":""}`);
+  log(`${heroDef(hi).ic}${heroDef(hi).n} 已装备 ${eqName(e)}${e.auto&&e.auto.on?"（该装备的自动锻造已随之停止——自动锻造仅支持背包装备）":""}`);
   if (e.auto) e.auto.on = false;
-  renderPanel();
+  saveGame(); renderPanel();
 }
 function unequip(slotid) {
-  const e = S.eq[slotid]; if (!e) return;
+  const hi = eqHero | 0;
+  const e = heroEq(hi)[slotid]; if (!e) return;
   if (!addEq(e, true)) { log("🎒 背包已满，无法卸下！"); return; }
-  S.eq[slotid] = null;
-  log(`已卸下 ${eqName(e)}（放回背包后可重新设置🎯自动锻造）`);
-  renderPanel();
+  heroEq(hi)[slotid] = null;
+  log(`${heroDef(hi).n} 已卸下 ${eqName(e)}（放回背包后可重新设置🎯自动锻造）`);
+  saveGame(); renderPanel();
 }
 function sellEq(eqUid) {
   const k = findEqKey(eqUid); if (!k) return;
@@ -288,7 +292,7 @@ function changeQ(li, i, id) {
 }
 function moveQ(li, i, d) { const lane = S.lanes[li]; const q = lane.items.splice(i,1)[0]; lane.items.splice(i+d, 0, q); renderPanel(); }
 function pickMon(i, l) { if (S.endless) toggleEndless(false); S.monI = i; S.monLv = l; S.monHp = mon(i,l).hp; renderPanel(); }
-function setSkill(id, v) { S.skills[id].lv = Math.min(effCap(), Math.max(1, v|0)); S.skills[id].xp = 0; saveGame(); checkLanes(); }
+function setSkill(id, v) { S.skills[id].lv = Math.min(effCap(), Math.max(1, v|0)); S.skills[id].xp = 0; if (typeof syncMainHeroLv === "function") syncMainHeroLv(); saveGame(); checkLanes(); }
 function buyPerk(k, cost) { if (S.bell < cost) return; S.bell -= cost; S.perks[k]++; log("🛒 购买成功"); renderPanel(); }
 async function switchAcc(u) {
   const A = accs();

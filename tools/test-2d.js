@@ -7,7 +7,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const ORDER = [
   "00-runtime.js", "01-cloud.js", "02-admin-cloud.js", "03-auth.js",
-  "04-items.js", "05-definitions.js", "06-config-state.js", "07-utils-bag.js",
+  "04-items.js", "05-definitions.js", "06-config-state.js", "07-utils-bag.js", "07b-team.js",
   "08a-equip-names.js", "08-equipment.js", "09-auto-forge.js", "10-attributes.js",
   "11-queue.js", "12-combat.js", "13-npc-market.js", "14-player-market.js",
   "15-leaderboard.js", "16-progression.js", "17-save.js", "18-loop.js",
@@ -167,7 +167,7 @@ bsFx("heal", 50);
 step(16);
 ok(BS.nums.length > 0, "飘字生成 " + BS.nums.length);
 ok(BS.parts.length > 0, "粒子生成 " + BS.parts.length);
-ok(BS.hero.atk > 0, "玩家攻击动画触发 atk=" + BS.hero.atk.toFixed(2));
+ok(BS.party[0] && BS.party[0].st.atk > 0, "玩家攻击动画触发 atk=" + (BS.party[0] ? BS.party[0].st.atk.toFixed(2) : "无"));
 
 /* 4. 暴击震屏 */
 BS.shake = 0;
@@ -207,8 +207,9 @@ ok(!kindErr, "七种体型绘制" + (kindErr ? " 失败 " + kindErr : ""));
 let wpnErr = "";
 for (const st of ["melee", "ranged", "magic"]) {
   try {
-    BS.hero.style = st; S.style = st;
-    BS.hero.atk = 1;
+    S.style = st;
+    bsSync();
+    BS.party[0].st.atk = 1;
     bsFx("heroHit", 500);
     step(16);
   } catch (e) { wpnErr = st + ": " + e.message; break; }
@@ -283,7 +284,7 @@ ok(bsNum(23456) === "2.3万", "bsNum 万 " + bsNum(23456));
 ok(bsNum(123456789) === "1.23亿", "bsNum 亿 " + bsNum(123456789));
 
 /* 18. 逻辑层钩子确实被调用（不改数值的副作用检查） */
-BS.pend.hDmg = 0; BS.pend.hMiss = 0;
+BS.pend.hDmg = {}; BS.pend.hMiss = {};
 S.style = "melee";
 S.lanes[0].open = 1;
 S.lanes[0].items = [{ id: "combat", n: 99 }];
@@ -292,9 +293,10 @@ S.monHp = 1e9;
 S.autoHp = 0; S.autoMp = 0;      /* 关掉自动吃药，避免提前 return */
 S.buffHitMin = 5;                /* 命中加成，保证必中 */
 S.deadUntil = 0;
-atkCd = 0; monCd = 99;
+const _p0 = heroAt(0); if (_p0) _p0.ab = 100; monCd = 99;
 tickCombat(0.02);
-ok(BS.pend.hDmg > 0 || BS.pend.hMiss > 0, "tickCombat 推送视觉事件 hDmg=" + BS.pend.hDmg + " miss=" + BS.pend.hMiss);
+const _hD = Object.values(BS.pend.hDmg).reduce((a, b) => a + b, 0), _hM = Object.values(BS.pend.hMiss).reduce((a, b) => a + b, 0);
+ok(_hD > 0 || _hM > 0, "tickCombat 推送视觉事件 hDmg=" + _hD + " miss=" + _hM);
 
 /* 19. 全部页签渲染 + 舞台随页签显隐 */
 S.endless = false;

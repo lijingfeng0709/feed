@@ -86,12 +86,12 @@ td,th{padding:4px 6px;border-bottom:1px solid #2c3152;text-align:left}
 .pagenav input{width:70px}
 #auth{position:fixed;inset:0;background:rgba(10,12,24,.96);display:flex;align-items:center;justify-content:center;z-index:999}
 #auth.hide{display:none}
-.authbox{background:#222742;border:1px solid #3a4166;border-radius:10px;padding:28px;width:340px}
+.authbox{background:#222742;border:1px solid #3a4166;border-radius:10px;padding:28px;width:340px;max-width:100%;box-sizing:border-box}
 .authbox h2{color:#ffd479;font-size:18px;margin-bottom:6px}
 .authbox .sub{font-size:12px;color:#889;margin-bottom:14px}
 .authbox input{width:100%;margin-bottom:10px;padding:8px;font-size:13px}
 .authbox button{width:100%;padding:9px;margin-bottom:8px;font-size:14px}
-.authbox .msg{font-size:12px;min-height:16px;margin-bottom:6px}
+.authbox .msg{font-size:12px;min-height:16px;margin-bottom:6px;line-height:1.55;white-space:normal;word-break:break-word}
 .authbox .msg.ok{color:#6f6}
 .authbox .msg.err{color:#f66}
 .aSwitch{display:flex;gap:6px;margin-bottom:14px}

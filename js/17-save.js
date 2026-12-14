@@ -83,6 +83,10 @@ function loadGame() {
     if (!S.eq) S.eq = {};
     if (!("boots" in S.eq)) S.eq.boots = null;
     if (!("gloves" in S.eq)) S.eq.gloves = null;
+    /* 多英雄：旧档无 heroes 时按当前进度补齐（副将按条件解锁） */
+    if (!Array.isArray(S.heroes)) S.heroes = [];
+    if (!Array.isArray(S.team)) S.team = [0];
+    if (S.teamRage == null || !isFinite(S.teamRage)) S.teamRage = 0;
     if (!S.bag) S.bag = {};
     if (!S.slotMap) S.slotMap = {};
     if (!S.name) S.name = "访客";
@@ -114,6 +118,7 @@ function loadGame() {
     migrateBag();
     if (Array.isArray(S.equips)) { S.equips.forEach((e)=>{ if (e && typeof e === "object") addEq(e, true); }); delete S.equips; }
     delete S.diff; delete S.monAtkCf; delete S.forgeCf; delete S.cfg;
+    migrateHeroes();        /* 英雄/队伍规范化必须在装备迁移之前（副将装备也要补属性） */
     migrateEquips(); checkLanes();
     return true;
   } catch (e) { console.error("读档失败", e); return false; }

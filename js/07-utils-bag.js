@@ -80,10 +80,20 @@ function maxEqUid(sv) {
   for (const k in sm) scan(sm[k]);
   const eq = s.eq || {};
   for (const k in eq) scan(eq[k]);
+  /* 副将装备也要扫描，否则云端旧档会让新掉落 uid 与副将装备撞车 */
+  if (Array.isArray(s.heroes)) for (const hr of s.heroes) {
+    if (!hr || !hr.eq) continue;
+    for (const k in hr.eq) scan(hr.eq[k]);
+  }
   return m;
 }
 function getEq(ref) {
-  if (typeof ref === "string" && ref.slice(0,2) === "w:") return S.eq[ref.slice(2)] || null;
+  if (typeof ref === "string") {
+    let m = ref.match(/^w:(.+)$/);
+    if (m) return S.eq[m[1]] || null;
+    m = ref.match(/^h(\d+):(.+)$/);          /* 副将装备：h2:weapon */
+    if (m) return heroEq(+m[1])[m[2]] || null;
+  }
   const k = findEqKey(ref); return k ? S.slotMap[k] : null;
 }
 function refAttr(ref) { return typeof ref === "string" ? `'${ref}'` : `${ref}`; }
@@ -115,6 +125,8 @@ function addXp(id, amt) {
   if (XP_GAIN) XP_GAIN[id] = (XP_GAIN[id]||0)+real;
   s.xp += real;
   while (s.xp >= xpNeed(s.lv) && s.lv < cap) { s.xp -= xpNeed(s.lv); s.lv++; checkLanes(); log(`⭐ [${SKM[id].n}] 升到 ${s.lv} 级！`); if (s.lv >= 100) log(`🔥 ${SKM[id].n} 已达100级，可执行转生！`); }
+  /* 主将（剑士）等级跟随最高技能等级，技能一升这里立刻同步 */
+  if (typeof syncMainHeroLv === "function") syncMainHeroLv();
 }
 function canAfford(mats, gold) { if (S.gold < gold) return false; for (const k in mats) if (bagN(k) < mats[k]) return false; return true; }
 function payCost(mats, gold) { S.gold -= gold; for (const k in mats) take(k, mats[k]); }

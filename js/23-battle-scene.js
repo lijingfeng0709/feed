@@ -17,11 +17,13 @@ const BS = {
   last: 0, t: 0, errs: 0,
 
   /* 角色动画状态 */
-  hero: { atk: 0, hurt: 0, lunge: 0, style: "melee" },
+  party: [],                            /* 出战小队（前排 → 后排），由 bsSync 维护 */
+  pState: {},                           /* 按英雄 id 保存的动画状态，换人不丢 */
+  frontX: 0,                            /* 前排英雄的屏幕 x（伤害数字/飞行物起点） */
   foe:  { atk: 0, hurt: 0, lunge: 0, kind: "beast", dead: 0, born: 1, rot: 0 },
 
   /* 血条：S=当前平滑值；G=掉血残影（缓慢跟随） */
-  hpS: 1, hpG: 1, mpS: 1, foeHpS: 1, foeHpG: 1,
+  hpS: [], mpS: 1, foeHpS: 1, foeHpG: 1, rageS: 0,
 
   /* 镜头 */
   shake: 0, flash: 0,
@@ -30,7 +32,7 @@ const BS = {
   nums: [], parts: [], beams: [],
 
   /* 事件累加器：由 bsFx 写入，渲染帧统一消费 */
-  pend: { hDmg: 0, hCrit: false, hMiss: 0, fDmg: 0, fMiss: 0, kills: 0, dies: 0, revives: 0, heals: 0 },
+  pend: { hDmg: {}, hCrit: {}, hMiss: {}, fDmg: {}, fMiss: {}, heal: {}, ult: 0, dies: {}, revives: {}, kills: 0 },
 
   /* 场景 */
   key: "", keyLock: 0, mCache: null, zone: 0, kills: 0,
@@ -160,18 +162,24 @@ function bsShow(on) {
 }
 
 /* ---------- 逻辑层 → 视觉层的事件入口 ---------- */
-function bsFx(kind, val) {
+function bsFx(kind, val, hi) {
   const p = BS.pend;
+  const i = (hi | 0) || 0;
   switch (kind) {
-    case "heroHit": p.hDmg += +val || 0; break;
-    case "heroCrit": p.hDmg += +val || 0; p.hCrit = true; break;
-    case "heroMiss": p.hMiss++; break;
-    case "foeHit": p.fDmg += +val || 0; break;
-    case "foeMiss": p.fMiss++; break;
+    case "heroHit": p.hDmg[i] = (p.hDmg[i] || 0) + (+val || 0); break;
+    case "heroCrit": p.hDmg[i] = (p.hDmg[i] || 0) + (+val || 0); p.hCrit[i] = true; break;
+    case "heroMiss": p.hMiss[i] = (p.hMiss[i] || 0) + 1; break;
+    case "thorns": p.hDmg[i] = (p.hDmg[i] || 0) + (+val || 0); p.hCrit[i] = true; break;
+    case "foeHit": p.fDmg[i] = (p.fDmg[i] || 0) + (+val || 0); break;
+    case "foeMiss": p.fMiss[i] = (p.fMiss[i] || 0) + 1; break;
     case "kill": p.kills++; break;
-    case "heroDie": p.dies++; break;
-    case "revive": p.revives++; break;
-    case "heal": p.heals += +val || 0; break;
+    case "ult": p.ult += (+val || 0); break;
+    case "ultHeal": p.heal[i] = (p.heal[i] || 0) + (+val || 0); break;
+    case "monSkill": p.monSkill = 1; break;
+    case "heroDie": p.dies[i] = (p.dies[i] || 0) + 1; p.wipe = 1; break;
+    case "revive": p.revives[i] = (p.revives[i] || 0) + 1; break;
+    case "heal": p.heal[i] = (p.heal[i] || 0) + (+val || 0); break;
+    case "undying": p.undying = 1; break;
   }
 }
 
@@ -196,7 +204,21 @@ function bsSync() {
   BS.zone = S.endless
     ? Math.min(9, (((S.floor - 1) % 100) / 10) | 0)
     : Math.min(9, (S.monI / 10) | 0);
-  BS.hero.style = S.style || "melee";
+  /* 小队：位置 / 造型 / 缩放（前排最大最靠前） */
+  let team = [];
+  try { team = activeTeam(); } catch (e) { team = [0]; }
+  const POS = [[0.345, 0, 1.02], [0.185, -10, 0.80], [0.272, -18, 0.76]];
+  BS.party = team.slice(0, 3).map((idx, slot) => {
+    const pos = POS[slot] || POS[2];
+    let hd = null, p = null;
+    try { hd = heroDef(idx); p = P(idx); } catch (e) { hd = { style: "melee", ic: "🗡️", n: "?", color: "#8fb4ff", id: "sword" }; }
+    const st = BS.pState[idx] || (BS.pState[idx] = { atk: 0, hurt: 0, lunge: 0, dead: 0 });
+    return {
+      idx, slot, hd, p, st,
+      x: pos[0], y: pos[1], scale: pos[2],
+      front: slot === 0
+    };
+  });
 }
 
 /* ---------- 每帧更新 ---------- */
@@ -210,45 +232,68 @@ function bsStep(now) {
   bsSync();
   if (typeof S === "undefined" || !S) return;
 
-  const h = BS.hero, f = BS.foe, p = BS.pend;
+  const f = BS.foe, p = BS.pend;
   const W = BS.W, gy = BS.gy;
+  BS.frontX = W * 0.345;
 
   if (BS.keyLock > 0) BS.keyLock = Math.max(0, BS.keyLock - dt);
 
-  /* ---- 血条目标值 ---- */
-  let pr = null;
-  try { pr = P(); } catch (e) { pr = null; }
-  const maxHp = Math.max(1, pr ? pr.maxHp : 1);
-  const maxMp = Math.max(1, pr ? pr.maxMp : 1);
+  /* ---- 血量目标值 ---- */
   const foeMax = Math.max(1, BS.mCache ? BS.mCache.hp : 1);
-
-  const hpT = bsClamp((+S.hp || 0) / maxHp, 0, 1);
-  const mpT = bsClamp((+S.mp || 0) / maxMp, 0, 1);
   /* 击杀瞬间逻辑层已把 monHp 换成新怪，锁定期内强制清空以播完倒地动画 */
   const foeT = BS.keyLock > 0 ? 0 : bsClamp((+S.monHp || 0) / foeMax, 0, 1);
 
-  BS.hpS = bsLerp(BS.hpS, hpT, Math.min(1, dt * 14));
-  BS.mpS = bsLerp(BS.mpS, mpT, Math.min(1, dt * 10));
+  if (!Array.isArray(BS.hpS)) BS.hpS = [];
+  for (let k = 0; k < BS.party.length; k++) {
+    const hp = Math.max(1, BS.party[k].p.maxHp || 1);
+    const t = bsClamp((+heroHp(BS.party[k].idx) || 0) / hp, 0, 1);
+    BS.hpS[k] = BS.hpS[k] == null ? t : bsLerp(BS.hpS[k], t, Math.min(1, dt * 14));
+    BS.hpS[k + 8] = BS.hpS[k + 8] == null ? t : (BS.hpS[k + 8] > BS.hpS[k] ? bsLerp(BS.hpS[k + 8], BS.hpS[k], Math.min(1, dt * 3.2)) : BS.hpS[k]);
+  }
+  BS.mpS = bsLerp(BS.mpS, bsClamp((+S.mp || 0) / Math.max(1, P(0).maxMp), 0, 1), Math.min(1, dt * 10));
   BS.foeHpS = bsLerp(BS.foeHpS, foeT, Math.min(1, dt * 16));
-  BS.hpG = BS.hpG > BS.hpS ? bsLerp(BS.hpG, BS.hpS, Math.min(1, dt * 3.2)) : BS.hpS;
   BS.foeHpG = BS.foeHpG > BS.foeHpS ? bsLerp(BS.foeHpG, BS.foeHpS, Math.min(1, dt * 3.2)) : BS.foeHpS;
+  BS.rageS = bsLerp(BS.rageS, bsClamp((+S.teamRage || 0) / 100, 0, 1), Math.min(1, dt * 8));
 
   /* ---- 消费事件累加器 ---- */
-  if (p.hDmg > 0 || p.hMiss > 0) {
-    h.atk = 1;
-    if (p.hDmg > 0) bsHitFx("hero", p.hDmg, p.hCrit);
-    else bsMissFx("hero");
-    p.hDmg = 0; p.hCrit = false; p.hMiss = 0;
-  }
-  if (p.fDmg > 0 || p.fMiss > 0) {
-    f.atk = 1;
-    if (p.fDmg > 0) {
-      bsHitFx("foe", p.fDmg, false);
-      h.hurt = 1;
-      BS.shake = Math.min(9, BS.shake + 3.5);
-    } else bsMissFx("foe");
-    p.fDmg = 0; p.fMiss = 0;
-  }
+  const each = (obj, fn) => { for (const k in obj) { if (obj[k]) fn(+k, obj[k]); } };
+  each(p.hDmg, (i, v) => {
+    const st = (BS.party.find((x) => x.idx === i) || {}).st;
+    if (st) st.atk = 1;
+    bsHitFx("hero", v, !!p.hCrit[i], i);
+    p.hCrit[i] = false;
+  });
+  each(p.hMiss, (i) => { const x = BS.party.find((q) => q.idx === i); if (x) x.st.atk = 1; bsMissFx("hero", i); });
+  each(p.fDmg, (i, v) => {
+    const x = BS.party.find((q) => q.idx === i);
+    if (x) { x.st.atk = 1; x.st.hurt = 1; }
+    bsHitFx("foe", v, false, i);
+    BS.shake = Math.min(9, BS.shake + 3.5);
+  });
+  each(p.fMiss, (i) => { const x = BS.party.find((q) => q.idx === i); if (x) { x.st.atk = 1; } bsMissFx("foe", i); });
+  each(p.heal, (i, v) => { bsText("hero", "+" + bsNum(v), "#6fe3a8", 13, false, i); });
+  each(p.revives, (i) => {
+    BS.flash = 0.3;
+    const x = BS.party.find((q) => q.idx === i);
+    if (x) bsBurst(heroScreenX(x), gy - 44, 20, "#7dffc0", 160, 0.6);
+  });
+  each(p.dies, (i) => {
+    const x = BS.party.find((q) => q.idx === i); if (!x) return;
+    x.st.hurt = 1;
+    BS.shake = 12;
+    bsBurst(heroScreenX(x), gy - 40, 20, "#ff6b6b", 170, 0.7);
+  });
+  if (p.wipe) { BS.flash = 0.65; p.wipe = 0; }
+  if (p.ult) { bsUltFx(p.ult); p.ult = 0; }
+  if (p.monSkill) { bsMonSkillFx(); p.monSkill = 0; }
+  if (p.undying) { BS.flash = 0.25; p.undying = 0; }
+  for (const k in p.hDmg) delete p.hDmg[k];
+  for (const k in p.hMiss) delete p.hMiss[k];
+  for (const k in p.fDmg) delete p.fDmg[k];
+  for (const k in p.fMiss) delete p.fMiss[k];
+  for (const k in p.heal) delete p.heal[k];
+  for (const k in p.revives) delete p.revives[k];
+  for (const k in p.dies) delete p.dies[k];
   if (p.kills > 0) {
     f.dead = 1;
     BS.keyLock = 0.55;               /* 锁住换怪，让倒地动画播完 */
@@ -256,29 +301,17 @@ function bsStep(now) {
     bsKillFx();
     p.kills = 0;
   }
-  if (p.dies > 0) {
-    h.hurt = 1;
-    BS.flash = 0.65;
-    BS.shake = 12;
-    bsBurst(W * 0.27, gy - 40, 22, "#ff6b6b", 170, 0.7);
-    p.dies = 0;
-  }
-  if (p.revives > 0) {
-    BS.flash = 0.35;
-    bsBurst(W * 0.27, gy - 44, 26, "#7dffc0", 180, 0.7);
-    p.revives = 0;
-  }
-  if (p.heals > 0) {
-    bsText("hero", "+" + bsNum(p.heals), "#6fe3a8", 13, false);
-    p.heals = 0;
-  }
 
   /* ---- 动画衰减 ---- */
-  h.atk = Math.max(0, h.atk - dt / 0.30);
+  for (const hp of BS.party) {
+    const s = hp.st;
+    s.atk = Math.max(0, s.atk - dt / 0.30);
+    s.hurt = Math.max(0, s.hurt - dt / 0.22);
+    s.lunge = s.atk > 0 ? Math.sin((1 - s.atk) * Math.PI) * 24 : bsLerp(s.lunge, 0, Math.min(1, dt * 10));
+    s.dead = bsLerp(s.dead, heroHp(hp.idx) <= 0 ? 1 : 0, Math.min(1, dt * 6));
+  }
   f.atk = Math.max(0, f.atk - dt / 0.34);
-  h.hurt = Math.max(0, h.hurt - dt / 0.22);
   f.hurt = Math.max(0, f.hurt - dt / 0.22);
-  h.lunge = h.atk > 0 ? Math.sin((1 - h.atk) * Math.PI) * 26 : bsLerp(h.lunge, 0, Math.min(1, dt * 10));
   f.lunge = f.atk > 0 ? Math.sin((1 - f.atk) * Math.PI) * 18 : bsLerp(f.lunge, 0, Math.min(1, dt * 10));
   f.born = Math.min(1, f.born + dt / 0.35);
   f.dead = Math.max(0, f.dead - dt / 0.7);
@@ -318,17 +351,33 @@ function bsStep(now) {
 }
 
 /* ---------- 特效产生 ---------- */
-function bsText(target, txt, col, size, crit) {
+function partyBy(i) {
+  const idx = (i | 0) || 0;
+  for (const x of BS.party) if (x.idx === idx) return x;
+  return BS.party[0] || null;
+}
+/* 英雄在屏幕上的实际 x（含前冲位移） */
+function heroScreenX(x) {
+  x = x || BS.party[0];
+  if (!x) return (BS.W || 800) * 0.345;
+  return (BS.W || 800) * x.x + (x.st ? x.st.lunge * x.scale : 0);
+}
+function bsText(target, txt, col, size, crit, hi) {
   const W = BS.W, gy = BS.gy;
-  const bx = target === "hero" ? W * 0.27 : W * 0.73;
+  let bx, by;
+  if (target === "hero") {
+    const x = partyBy(hi);
+    bx = x ? heroScreenX(x) : W * 0.345;
+    by = gy - (x ? 66 * x.scale : 66);
+  } else { bx = W * 0.73; by = gy - 64; }
   BS.nums.push({
-    x: bx + (Math.random() * 26 - 13),
-    y: gy - (target === "hero" ? 72 : 64) - Math.random() * 10,
+    x: bx + (Math.random() * 22 - 11),
+    y: by - Math.random() * 10,
     vy: -48, life: crit ? 1.15 : 0.88, max: crit ? 1.15 : 0.88,
     txt: String(txt), col: col || "#fff2b0",
     size: size || 14, crit: !!crit, drift: (Math.random() * 2 - 1) * 15
   });
-  if (BS.nums.length > 24) BS.nums.splice(0, BS.nums.length - 24);
+  if (BS.nums.length > 26) BS.nums.splice(0, BS.nums.length - 26);
 }
 function bsBurst(x, y, n, col, spd, life) {
   for (let i = 0; i < n; i++) {
@@ -338,35 +387,37 @@ function bsBurst(x, y, n, col, spd, life) {
       life, max: life, col, r: 1 + Math.random() * 2.2
     });
   }
-  if (BS.parts.length > 150) BS.parts.splice(0, BS.parts.length - 150);
+  if (BS.parts.length > 180) BS.parts.splice(0, BS.parts.length - 180);
 }
-function bsHitFx(side, dmg, crit) {
+function bsHitFx(side, dmg, crit, hi) {
   const W = BS.W, gy = BS.gy;
   if (side === "hero") {
-    const st = BS.hero.style;
+    const x = partyBy(hi);
+    const st = x ? ((x.p && x.p.style) || x.hd.style) : "melee";
     if (st === "ranged" || st === "magic") {
       BS.beams.push({
         kind: st === "ranged" ? "arrow" : "orb",
-        x: W * 0.27 + 18, y: gy - 46, tx: W * 0.73 - 10, ty: gy - 40,
+        x: heroScreenX(x) + 18, y: gy - 46, tx: W * 0.73 - 10, ty: gy - 40,
         t: 0, dur: st === "ranged" ? 0.13 : 0.15
       });
     }
     bsText("foe", bsNum(dmg), crit ? "#ffd84a" : "#fff2b0", crit ? 22 : 15, crit);
     if (crit) {
-      BS.shake = Math.min(11, BS.shake + 7);
-      bsBurst(W * 0.73, gy - 42, 16, "#ffd84a", 190, 0.5);
+      BS.shake = Math.min(11, BS.shake + 6);
+      bsBurst(W * 0.73, gy - 42, 14, "#ffd84a", 190, 0.5);
     } else {
       bsBurst(W * 0.73, gy - 42, 5, "#fff2b0", 105, 0.28);
     }
   } else {
-    bsText("hero", "-" + bsNum(dmg), "#ff6b6b", 15, false);
-    bsBurst(W * 0.27, gy - 44, 6, "#ff6b6b", 100, 0.3);
+    const x = partyBy(hi);
+    bsText("hero", "-" + bsNum(dmg), "#ff6b6b", 14, false, hi);
+    bsBurst(heroScreenX(x), gy - 42, 6, "#ff6b6b", 100, 0.3);
   }
 }
-function bsMissFx(side) {
-  const W = BS.W, gy = BS.gy;
-  bsText(side === "hero" ? "foe" : "hero", "MISS", "#8fa4b8", 13, false);
-  bsBurst(side === "hero" ? W * 0.73 : W * 0.27, gy - 44, 4, "#8fa4b8", 80, 0.24);
+function bsMissFx(side, hi) {
+  const gy = BS.gy;
+  bsText(side === "hero" ? "foe" : "hero", "MISS", "#8fa4b8", 13, false, hi);
+  bsBurst(side === "hero" ? (BS.W * 0.73) : heroScreenX(partyBy(hi)), gy - 44, 4, "#8fa4b8", 80, 0.24);
 }
 function bsKillFx() {
   const W = BS.W, gy = BS.gy;
@@ -374,6 +425,23 @@ function bsKillFx() {
   bsBurst(W * 0.73, gy - 42, 28, "#ffd479", 205, 0.72);
   bsBurst(W * 0.73, gy - 42, 16, zc, 140, 0.55);
   BS.shake = Math.min(10, BS.shake + 5);
+}
+/* 团队奥义：全队合击，金色冲击波 */
+function bsUltFx(dmg) {
+  const W = BS.W, gy = BS.gy;
+  BS.flash = 0.42;
+  BS.shake = Math.min(14, BS.shake + 9);
+  bsText("foe", bsNum(dmg), "#ffd84a", 26, true);
+  bsBurst(W * 0.73, gy - 44, 34, "#ffd84a", 240, 0.8);
+  bsBurst(W * 0.73, gy - 44, 20, "#fff2b0", 170, 0.6);
+  for (const x of BS.party) bsBurst(heroScreenX(x), gy - 46, 8, "#ffd84a", 150, 0.5);
+}
+/* 怪物群伤：红环扫过全队 */
+function bsMonSkillFx() {
+  const W = BS.W, gy = BS.gy;
+  BS.shake = Math.min(13, BS.shake + 7);
+  for (const x of BS.party) bsBurst(heroScreenX(x), gy - 30, 10, "#ff5b5b", 130, 0.45);
+  BS.beams.push({ kind: "wave", x: W * 0.73, y: gy - 30, tx: W * 0.2, ty: gy - 30, t: 0, dur: 0.5 });
 }
 
 /* ============================================================
@@ -407,7 +475,7 @@ function bsDraw() {
   bsDrawGround(cx, W, H);
   bsBeams(cx);
   bsDrawFoe(cx, W, H);
-  bsDrawHero(cx, W, H);
+  bsDrawParty(cx, W);
   bsParts(cx);
   cx.restore();
 
@@ -563,39 +631,53 @@ function bsRound(cx, x, y, w, h, r) {
   cx.closePath();
 }
 
-/* ---------- 玩家 ---------- */
-function bsDrawHero(cx, W) {
-  const h = BS.hero;
-  const x = W * 0.27 + h.lunge;
-  const sc = bsActorScale();
-  const bob = Math.sin(BS.t * 2.2) * 2.2;
-  const y = BS.gy + bob;
-  const zc = (BS_ZONE[BS.zone] || BS_ZONE[0])[2];
+/* 职业配色：剑士蓝 / 游侠绿 / 法师紫 / 祭司金 / 刺客红 */
+const BS_TINT = {
+  sword: ["#414c84", "#5d6cbc", "#b6c8ff"],
+  ranger: ["#2c6b4c", "#48a878", "#c6f3d4"],
+  mage: ["#4a2f7a", "#7d5cc8", "#dcc4ff"],
+  priest: ["#7a6a2f", "#c9b256", "#fff3c4"],
+  assassin: ["#6b2f3a", "#a44a5c", "#ffc6cf"]
+};
+/* ---------- 小队：后排先画，前排后画 ---------- */
+function bsDrawParty(cx, W) {
+  for (let k = BS.party.length - 1; k >= 0; k--) bsDrawHeroAt(cx, W, BS.party[k]);
+}
+function bsDrawHeroAt(cx, W, u) {
+  if (!u || !u.hd) return;
+  const st = u.st, hd = u.hd;
+  const style = (u.p && u.p.style) || hd.style;
+  const x = W * u.x + st.lunge * u.scale;
+  const sc = bsActorScale() * u.scale;
+  const bob = Math.sin(BS.t * 2.2 + u.idx * 1.7) * 2.0;
+  const y = BS.gy + u.y + bob;
 
-  bsShadow(cx, x, BS.gy + 2, 30 * sc, 8 * sc);
+  bsShadow(cx, x, BS.gy + 2 + u.y, 26 * sc, 7 * sc);
 
-  /* 脚下光环，把角色从背景里"托"出来 */
+  /* 脚下职业色光环：三人同框时用来区分站位 */
   cx.save();
   cx.globalCompositeOperation = "lighter";
-  const rg = cx.createRadialGradient(x, BS.gy, 0, x, BS.gy, 52 * sc);
-  rg.addColorStop(0, bsRgba(zc, 0.18));
+  const rg = cx.createRadialGradient(x, BS.gy + u.y, 0, x, BS.gy + u.y, 44 * sc);
+  rg.addColorStop(0, bsRgba(hd.color || "#9fb4ff", u.front ? 0.20 : 0.13));
   rg.addColorStop(1, "rgba(0,0,0,0)");
   cx.fillStyle = rg;
   cx.beginPath();
-  cx.ellipse(x, BS.gy, 52 * sc, 15 * sc, 0, 0, 6.2832);
+  cx.ellipse(x, BS.gy + u.y, 44 * sc, 12 * sc, 0, 0, 6.2832);
   cx.fill();
   cx.restore();
 
+  /* 倒地压暗 + 下沉 */
   cx.save();
-  cx.translate(x, y);
-  cx.scale(sc, sc);
-  if (h.hurt > 0) cx.translate(-h.hurt * 6, 0);
-  bsKnight(cx, h.style, h.atk, h.hurt);
+  cx.globalAlpha = st.dead > 0 ? 1 - st.dead * 0.6 : 1;
+  cx.translate(x, y + st.dead * 12 * u.scale);
+  cx.scale(sc * (1 - st.dead * 0.06), sc * (1 - st.dead * 0.3));
+  if (st.hurt > 0) cx.translate(-st.hurt * 6, 0);
+  bsKnight(cx, style, st.atk, st.hurt, hd.id);
   cx.restore();
 
   /* 近战：旋转的新月斩击 */
-  if (h.style === "melee" && h.atk > 0.12) {
-    const p = 1 - h.atk;
+  if (style === "melee" && st.atk > 0.12) {
+    const p = 1 - st.atk;
     const a = Math.sin(p * Math.PI);
     cx.save();
     cx.globalCompositeOperation = "lighter";
@@ -620,13 +702,52 @@ function bsDrawHero(cx, W) {
     cx.stroke();
     cx.restore();
   }
+
+  /* 头顶：名字 + 血条（护盾描边）+ 倒地读秒 */
+  const bw = (u.front ? 58 : 44) * bsActorScale();
+  const by = BS.gy + u.y - (82 + (hd.id === "sword" ? 4 : 0)) * sc;
+  const hp = BS.hpS[u.slot] == null ? 1 : BS.hpS[u.slot];
+  const hg = BS.hpS[u.slot + 8] == null ? hp : BS.hpS[u.slot + 8];
+  const bx = x - bw / 2;
+  const dead = heroHp(u.idx) <= 0;
+
+  cx.save();
+  cx.textAlign = "center";
+  cx.textBaseline = "bottom";
+  cx.font = `bold ${u.front ? 10.5 : 9.5}px "Microsoft YaHei",system-ui,sans-serif`;
+  cx.fillStyle = "rgba(2,4,10,.82)";
+  cx.fillText(hd.n, x, by - 3.5);
+  cx.fillStyle = dead ? "rgba(255,120,120,.95)" : bsRgba(hd.color || "#fff", 0.95);
+  cx.fillText(dead ? "倒地" : hd.n, x, by - 4.5);
+
+  cx.fillStyle = "rgba(0,0,0,.72)";
+  bsRound(cx, bx - 1, by - 1, bw + 2, 6.5, 3.5);
+  cx.fill();
+  cx.fillStyle = "rgba(255,255,255,.28)";
+  bsRound(cx, bx, by, bw * hg, 4.5, 2.5);
+  cx.fill();
+  const g2 = cx.createLinearGradient(bx, 0, bx + bw, 0);
+  g2.addColorStop(0, dead ? "#7a2f2f" : "#3fd97a");
+  g2.addColorStop(1, dead ? "#a13a3a" : "#8bffb0");
+  cx.fillStyle = g2;
+  bsRound(cx, bx, by, Math.max(0, bw * hp), 4.5, 2.5);
+  cx.fill();
+  const hhp = heroAt(u.idx);
+  if (hhp && hhp.sh > 0 && !dead) {
+    cx.strokeStyle = "rgba(120,210,255,.85)";
+    cx.lineWidth = 1;
+    bsRound(cx, bx, by, bw * hp, 4.5, 2.5);
+    cx.stroke();
+  }
+  cx.restore();
 }
 
-function bsKnight(cx, style, atk, hurt) {
+function bsKnight(cx, style, atk, hurt, cls) {
   const k = hurt * 0.8;
-  const T = bsMix("#414c84", "#ffffff", k);
-  const B = bsMix("#5d6cbc", "#ffffff", k);
-  const L = bsMix("#b6c8ff", "#ffffff", k);
+  const tn = BS_TINT[cls] || BS_TINT.sword;
+  const T = bsMix(tn[0], "#ffffff", k);
+  const B = bsMix(tn[1], "#ffffff", k);
+  const L = bsMix(tn[2], "#ffffff", k);
   const G = bsMix("#ffd479", "#ffffff", k);
   const swing = atk > 0 ? Math.sin((1 - atk) * Math.PI) : 0;
 
@@ -1130,6 +1251,16 @@ function bsBeams(cx) {
     const y = bsLerp(b.y, b.ty, k) - Math.sin(k * Math.PI) * 6;
     cx.save();
     cx.globalCompositeOperation = "lighter";
+    if (b.kind === "wave") {
+      /* 怪物群伤：横向扩散的红色冲击波 */
+      cx.strokeStyle = `rgba(255,90,90,${(1 - k) * 0.55})`;
+      cx.lineWidth = 3 + 5 * (1 - k);
+      cx.beginPath();
+      cx.ellipse(x, y, 26 + k * 60, 10 + k * 26, 0, 0, 6.2832);
+      cx.stroke();
+      cx.restore();
+      continue;
+    }
     if (b.kind === "arrow") {
       cx.strokeStyle = "rgba(220,240,255,.95)";
       cx.lineWidth = 2.4;
@@ -1200,62 +1331,65 @@ function bsNums(cx) {
 /* ---------- HUD ---------- */
 function bsHud(cx, W, H) {
   const z = BS_ZONE[BS.zone] || BS_ZONE[0];
-  let pr = null;
-  try { pr = P(); } catch (e) { pr = null; }
+  const n = Math.max(1, BS.party.length);
+  const pw = Math.min(216, W * 0.60);
+  const rowH = 13;
+  const ph = 17 + n * rowH + 11;
+  const px = 8, py = 8;
 
-  /* --- 左上：玩家面板 --- */
-  const pw = Math.min(196, W * 0.44);
-  const px = 10, py = 10;
   cx.save();
-  cx.fillStyle = "rgba(8,10,20,.58)";
-  bsRound(cx, px, py, pw, 42, 8);
+  cx.fillStyle = "rgba(8,10,20,.60)";
+  bsRound(cx, px, py, pw, ph, 8);
   cx.fill();
-  cx.strokeStyle = bsRgba(z[2], 0.3);
+  cx.strokeStyle = bsRgba(z[2], 0.28);
   cx.lineWidth = 1;
   cx.stroke();
 
-  cx.font = 'bold 11px "Microsoft YaHei",system-ui,sans-serif';
+  cx.font = 'bold 10px "Microsoft YaHei",system-ui,sans-serif';
   cx.textAlign = "left";
   cx.textBaseline = "middle";
   cx.fillStyle = "#e8e8f0";
-  cx.fillText("⚔ 你", px + 9, py + 10);
+  cx.fillText(`⚔ 小队 ${BS.party.length}/${typeof TEAM_MAX !== "undefined" ? TEAM_MAX : 3}`, px + 8, py + 8);
 
-  const maxHp = Math.max(1, pr ? pr.maxHp : 1);
-  const maxMp = Math.max(1, pr ? pr.maxMp : 1);
+  const bgr = px + 44, bgw = Math.max(40, pw - 52);
+  BS.party.forEach((u, k) => {
+    const y = py + 17 + k * rowH;
+    const hp = BS.hpS[k] == null ? 1 : BS.hpS[k];
+    const ab = Math.max(0, Math.min(1, (heroAt(u.idx) ? (heroAt(u.idx).ab || 0) : 0) / 100));
+    const dead = heroHp(u.idx) <= 0;
 
-  /* 血条与数字分栏，彻底避免数字压在条上 */
-  const numW = 46;
-  const bw = Math.max(40, pw - 18 - numW);
-  const bh = 7;
-  const b1x = px + 9, b1y = py + 18, b2y = py + 29;
+    cx.font = '9px "Microsoft YaHei",system-ui,sans-serif';
+    cx.fillStyle = dead ? "#8d6a6a" : bsRgba(u.hd.color || "#dfe6ff", 0.95);
+    cx.fillText(`${u.hd.ic}`, px + 8, y + 2);
 
-  /* HP */
-  cx.fillStyle = "rgba(0,0,0,.65)";
-  bsRound(cx, b1x, b1y, bw, bh, 3.5); cx.fill();
-  cx.fillStyle = "rgba(255,255,255,.26)";
-  bsRound(cx, b1x, b1y, bw * BS.hpG, bh, 3.5); cx.fill();
-  const hg = cx.createLinearGradient(b1x, 0, b1x + bw, 0);
-  hg.addColorStop(0, "#3fd97a");
-  hg.addColorStop(1, "#8bffb0");
-  cx.fillStyle = hg;
-  bsRound(cx, b1x, b1y, Math.max(0, bw * BS.hpS), bh, 3.5); cx.fill();
+    /* HP */
+    cx.fillStyle = "rgba(0,0,0,.62)";
+    bsRound(cx, bgr, y - 2, bgw, 5, 2.5); cx.fill();
+    const hg = cx.createLinearGradient(bgr, 0, bgr + bgw, 0);
+    hg.addColorStop(0, dead ? "#7a2f2f" : "#3fd97a");
+    hg.addColorStop(1, dead ? "#a13a3a" : "#8bffb0");
+    cx.fillStyle = hg;
+    bsRound(cx, bgr, y - 2, Math.max(0, bgw * hp), 5, 2.5); cx.fill();
+    /* 行动条（金色细条） */
+    cx.fillStyle = "rgba(0,0,0,.5)";
+    bsRound(cx, bgr, y + 4, bgw, 2.4, 1.2); cx.fill();
+    cx.fillStyle = "rgba(255,212,121,.92)";
+    bsRound(cx, bgr, y + 4, Math.max(0, bgw * ab), 2.4, 1.2); cx.fill();
+  });
 
-  /* MP */
-  cx.fillStyle = "rgba(0,0,0,.65)";
-  bsRound(cx, b1x, b2y, bw, bh - 1.5, 3); cx.fill();
-  const mg = cx.createLinearGradient(b1x, 0, b1x + bw, 0);
-  mg.addColorStop(0, "#3f7fd9");
-  mg.addColorStop(1, "#7fc4ff");
-  cx.fillStyle = mg;
-  bsRound(cx, b1x, b2y, Math.max(0, bw * BS.mpS), bh - 1.5, 3); cx.fill();
-
-  /* 数值：放在条右侧的独立栏位 */
-  cx.font = '9.5px "Microsoft YaHei",system-ui,sans-serif';
-  cx.textAlign = "right";
-  cx.fillStyle = "rgba(200,255,222,.95)";
-  cx.fillText(`${bsNum(S.hp | 0)}/${bsNum(maxHp)}`, px + pw - 9, b1y + bh / 2);
-  cx.fillStyle = "rgba(190,225,255,.9)";
-  cx.fillText(`${bsNum(S.mp | 0)}/${bsNum(maxMp)}`, px + pw - 9, b2y + (bh - 1.5) / 2);
+  /* 怒气 / 奥义 */
+  const ry = py + 17 + n * rowH + 1;
+  const rw = Math.max(40, pw - 52);
+  cx.fillStyle = "rgba(0,0,0,.62)";
+  bsRound(cx, bgr, ry, rw, 5.5, 2.75); cx.fill();
+  const rg2 = cx.createLinearGradient(bgr, 0, bgr + rw, 0);
+  rg2.addColorStop(0, "#ff8a3d");
+  rg2.addColorStop(1, "#ffd84a");
+  cx.fillStyle = rg2;
+  bsRound(cx, bgr, ry, Math.max(0, rw * (BS.rageS || 0)), 5.5, 2.75); cx.fill();
+  cx.font = '9px "Microsoft YaHei",system-ui,sans-serif';
+  cx.fillStyle = (S && S.teamRage >= 100) ? "#ffe98a" : "rgba(255,200,140,.9)";
+  cx.fillText("🔥奥义", px + 8, ry + 3);
   cx.restore();
 
   /* --- 右上：进度 --- */
@@ -1264,7 +1398,7 @@ function bsHud(cx, W, H) {
   cx.textAlign = "right";
   cx.textBaseline = "top";
   cx.fillStyle = bsRgba(z[2], 0.95);
-  const tag = S.endless ? `🌌 第 ${S.floor} 层` : `${ELE[BS.zone] || ""}`;
+  const tag = S && S.endless ? `🌌 第 ${S.floor} 层` : `${ELE[BS.zone] || ""}`;
   cx.fillText(tag, W - 10, 10);
   cx.font = '10px "Microsoft YaHei",system-ui,sans-serif';
   cx.fillStyle = "rgba(200,210,230,.7)";

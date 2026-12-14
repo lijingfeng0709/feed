@@ -98,6 +98,9 @@ function mon(i, lv) {
     evT: Math.floor(8*Math.pow(1.04,b)*Math.pow(D,0.6)*R), evS: Math.floor(10*Math.pow(1.04,b)*Math.pow(D,0.6)*R),
     evB: Math.floor(7*Math.pow(1.04,b)*Math.pow(D,0.6)*R), evR: Math.floor(9*Math.pow(1.04,b)*Math.pow(D,0.6)*R),
     evM: Math.floor(9*Math.pow(1.04,b)*Math.pow(D,0.6)*R),
+    /* 元素属性：决定元素增伤/全抗的克制关系（六大元素循环） */
+    elem: (b*7 + z*3) % 6,
+    res: Math.min(60, 6 + z*5 + Math.floor(b*0.15)),
     xp: Math.floor(30*Math.pow(1.07,b)*Math.pow(1.5,L)*Math.pow(D,1.3)*R),
     gold: Math.floor(8*Math.pow(1.06,b)*Math.pow(1.5,L)*Math.pow(D,1.1)*R),
     drop: Math.min(0.9, Math.max(0.05, (0.38 - i*0.003)))*(1+(D-1)*0.3)*cfg("dropCf"), rb: 0,
@@ -126,6 +129,8 @@ function endlessMon(f) {
     evB: Math.floor(Math.min(10500, 7*evRaw)),
     evR: Math.floor(Math.min(13500, 9*evRaw)),
     evM: Math.floor(Math.min(13500, 9*evRaw)),
+    elem: (f*7) % 6,
+    res: Math.min(75, 8 + seg*4 + Math.floor(w*0.12)),
     xp: Math.floor(35*Math.pow(1.35,seg)*Math.pow(1.06,w)*Math.pow(D,1.3)*R),
     gold: Math.min(ENDLESS_GOLD_CAP, Math.floor(12*Math.pow(1.3,seg)*Math.pow(1.05,w)*Math.pow(D,1.1)*R)),
     drop: Math.min(0.95,(0.28+0.003*f)*cfg("dropCf")), rb,

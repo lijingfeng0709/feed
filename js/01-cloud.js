@@ -50,10 +50,47 @@ async function cloudCheckSid() {
 }
 setInterval(cloudCheckSid, 30000);
 
+/* ★ 云端故障自诊断：把真实原因留下来，别被「账号不存在」这类通用文案吃掉。
+   522/502/504/超时 = Supabase 项目侧不可用（常见于免费项目被暂停或源站过载），
+   与玩家账号、密码无关，必须让玩家看到区别。 */
+let CLOUD_LAST_ERR = "";       // 最近一次云调用失败的原始信息
+let CLOUD_STATE = "unknown";   // unknown / ok / down / http<code> / nolib
+const CLOUD_DOWN_RE = /522|502|504|503|timeout|timed out|Failed to fetch|NetworkError|network request failed|load failed|ERR_NETWORK|断网|网络不可达/i;
+function cloudErrText(e) {
+  const raw = (e && (e.message || e.msg || e.error_description)) || String(e || "");
+  const s = String(raw).trim();
+  if (!s) return "云端存档服务暂时不可用";
+  if (CLOUD_DOWN_RE.test(s)) {
+    return "云端连不上（522/超时），不是账号或密码问题——Supabase 项目暂时不可用。"
+      + "稍后重试；若持续 10 分钟以上，请到 Supabase 控制台看项目是否被暂停（Paused）并 Restore。";
+  }
+  if (/Invalid login credentials/i.test(s)) return "账号不存在或密码错误（云端未找到该用户名+密码组合）";
+  if (/Email not confirmed/i.test(s)) return "该账号邮箱未验证，请到 Supabase → Authentication 关闭 Confirm email 后重试";
+  return s.slice(0, 200);
+}
+/* 真实探测一次云端可用性：登录页据此显示「已连接/不可用」，避免误以为是账号问题 */
+async function cloudProbe() {
+  if (!CLOUD_ON()) { CLOUD_STATE = "nolib"; return CLOUD_STATE; }
+  try {
+    const r = await fetch(SB_URL + "/auth/v1/health", { headers: { apikey: SB_KEY }, cache: "no-store" });
+    CLOUD_STATE = r && r.ok ? "ok" : ("http" + (r ? r.status : 0));
+  } catch (e) {
+    CLOUD_STATE = "down";
+  }
+  return CLOUD_STATE;
+}
+function cloudStateText() {
+  switch (CLOUD_STATE) {
+    case "ok": return '<span class="cloudOk">☁️ 云存档已连接</span>';
+    case "nolib": return '<span class="cloudNo">☁️ 云存档库未加载（CDN 被拦或断网）</span>';
+    case "down": return '<span class="cloudNo">☁️ 云端不可用（连不上服务器），暂时无法登录云端账号</span>';
+    default: return '<span class="cloudNo">☁️ 云端不可用（HTTP ' + String(CLOUD_STATE).replace("http", "") + '），请稍后重试</span>';
+  }
+}
 function sbErr(e) {
   const msg = (e && (e.message || e.msg)) || String(e);
+  CLOUD_LAST_ERR = cloudErrText(e);
   log("☁️ 云同步失败：" + msg);
-  if (typeof authMsg === "function") authMsg("❌ 云端错误：" + msg, false);
 }
 
 async function cloudSignUp(u, p) {
@@ -70,13 +107,27 @@ async function cloudSignUp(u, p) {
 }
 
 let LOGIN_UID = null;   // 本次登录成功时绑定的 uid；云读写必须与之匹配，防止串档
-async function cloudSignIn(u, p) {
-  if (!CLOUD_ON()) return false;
+async function cloudSignIn(u, p, _retry) {
+  if (!CLOUD_ON()) { CLOUD_LAST_ERR = "云端库未加载（CDN 失败或断网）"; return false; }
   // 先彻底清掉上一个账号的会话：logout() 里的 signOut 若未完成就与新 signIn 并发，
   // 残留的旧 JWT 会让 cloudUid() 指向上一个账号，把它的云端存档串给新账号
   LOGIN_UID = null;
   try { await sb.auth.signOut(); } catch (e) {}
-  const { data, error } = await sb.auth.signInWithPassword({ email: sbEmail(u), password: p });
+  let resp = null;
+  try {
+    resp = await sb.auth.signInWithPassword({ email: sbEmail(u), password: p });
+  } catch (e) {
+    resp = { data: null, error: e };
+  }
+  /* 网络类抖动（Failed to fetch / 超时）自动重试一次：
+     注意只重试「连不上」，密码错误、邮箱未验证这类确定性错误绝不重试，避免把账号锁掉 */
+  if (resp && resp.error && _retry !== false && CLOUD_DOWN_RE.test(String(resp.error.message || resp.error))) {
+    await new Promise((r) => setTimeout(r, 800));
+    try { await sb.auth.signOut(); } catch (e) {}
+    return cloudSignIn(u, p, false);
+  }
+  const data = resp ? resp.data : null;
+  const error = resp ? resp.error : null;
   if (error) { sbErr(error); return false; }
   /* ★ 账号归属硬校验：以登录响应的 user 为准，不依赖可能残留的 getSession()
      若返回的邮箱不是本次输入用户名对应的邮箱，立即登出并拒绝，杜绝旧会话串档 */
@@ -93,6 +144,7 @@ async function cloudSignIn(u, p) {
     try { const s = await sb.auth.getSession(); LOGIN_UID = (s && s.data && s.data.session && s.data.session.user) ? s.data.session.user.id : null; } catch (e) {}
   }
   if (!LOGIN_UID) sbErr(new Error("已登录但未取得用户身份，本次会话禁用云同步（防止串档）"));
+  CLOUD_STATE = "ok"; CLOUD_LAST_ERR = "";   // 登录真的成功了，之前探测的失败状态作废
   try { await cloudSetSid(); } catch (e) {}
   return true;
 }

@@ -170,6 +170,7 @@ async function rebirth() {
   S.spd10 = keepSpd10;
   S.monHp = mon(0,1).hp;
   giveStarterGear();
+  if (typeof resetHeroesForRebirth === "function") resetHeroesForRebirth();
   const cf = rebCf();
   log(`🌀 第 ${S.reb} 次转生完成！保留 ${S.sp} 技能点｜怪物属性增强至 ×${cf.toFixed(2)}｜技能等级上限 → ${effCap()}（每转+60）｜品质解锁 → ${RARE_NAMES[maxRare()]}（每转+1档）｜🧿内丹 Lv${S.neidan.lv} 与 🕊️${S.wing.stage?WING_NAMES[S.wing.stage-1]:"未觉醒翅膀"} 完整保留`);
   log(`🏆 转生累计：🌌终身 ${S.cumFloor.toLocaleString()} 层（本次+${addFloor}）｜⭐终身 ${S.cumLv.toLocaleString()} 级（本次+${addLv}）——已同步排行榜`);
@@ -186,12 +187,14 @@ function adminSetReb(v) {
   const old = S.reb || 0;
   if (v === old) { log(`🕳️ 当前已是 ${old} 转，无需穿越`); return; }
   if (!confirm(`⚠️ 确认将当前存档的转生次数从 ${old} 调整为 ${v}？\n\n`
-    + `· 不重置当前进度、装备、技能与无尽楼层\n`
+    + `· 不重置主将进度、主将装备、技能与无尽楼层\n`
+    + `· 副将（第 2~5 位）与真实转生一致：等级归 Lv1、装备清空并重新发放玄铁新手六件套\n`
     + `· 技能点按公式重置为 ${20 + v*20}（20 + 转生次数×20）\n`
     + `· 品质解锁上限变为【${RARE_NAMES[Math.min(RARE_NAMES.length-1, 4+v)]}】\n`
     + `· 怪物增强倍率同步为 ×${Math.pow(1+cfg("rebMonCf"), v).toFixed(2)}`)) return;
   S.reb = v;
   S.sp = 20 + v*20;
+  if (typeof resetHeroesForRebirth === "function") resetHeroesForRebirth();
   if (S.eq) Object.values(S.eq).forEach((e)=>{ if (e) refreshEqName(e); });
   saveGame(); renderTop(); renderPanel();
   log(`🕳️ 穿越转生：${old} 转 → ${v} 转｜技能上限 ${effCap()}｜品质解锁 ${RARE_NAMES[maxRare()]}｜怪物属性 ×${rebCf().toFixed(2)}`);

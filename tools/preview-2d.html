@@ -61,6 +61,7 @@ window.supabase = {
 <script src="../js/05-definitions.js"></script>
 <script src="../js/06-config-state.js"></script>
 <script src="../js/07-utils-bag.js"></script>
+<script src="../js/07b-team.js"></script>
 <script src="../js/08a-equip-names.js"></script>
 <script src="../js/08-equipment.js"></script>
 <script src="../js/09-auto-forge.js"></script>
@@ -94,6 +95,23 @@ try {
   S.endless = false;
   S.speed = 3;
 
+  /* team=N：解锁并上阵 N 人（1=只有主将，3=剑士+游侠+法师） */
+  var teamN = +(new URLSearchParams(location.search).get("team") || 0);
+  if (teamN >= 2) {
+    ["acc","pow","def","hp","rng","mag","eva"].forEach(function(k){ S.skills[k].lv = 90; });
+    S.reb = 1;
+    ensureHeroes();
+    S.heroes.forEach(function(h, i){ if (i > 0) h.lv = 140; h.ab = (i * 41) % 100; });
+    syncMainHeroLv();
+    setTeamOrder([0, 1, 2]);
+    S.teamRage = 64;
+    S.heroes[1].hp = Math.floor(P(1).maxHp * 0.82);
+    S.heroes[2].hp = Math.floor(P(2).maxHp * 0.55);
+    S.heroes[2].sh = 2600;
+    S.hp = Math.floor(P(0).maxHp * 0.68);
+    S.monHp = Math.floor(curMon().hp * 0.55);
+  }
+
   document.getElementById("auth").style.display = "none";
   document.getElementById("app").style.visibility = "visible";
 
@@ -117,6 +135,11 @@ try {
       if (e.slot === "helmet") e.hp = 9000;
       if (e.slot === "armor") e.def = 800;
       if (e.slot === "boots") e.hp = 5000;
+      /* 手动改品质后按新品质补第二主属性并重掷词条，否则展示的是低品质词条数 */
+      var m2 = slotMain2(e.slot, e.reqLv, e.rare);
+      if (m2) { e[m2.k] = Math.max(e[m2.k] || 0, m2.v); e.main2 = m2.k; }
+      if (e.slot === "gloves") { e.aspd = gloveAspd(e.reqLv, e.rare); applyGloveBonus(e); }
+      rollSpecials(e);
       refreshEqName(e);
       S.eq[c.slot] = e;
     });
@@ -142,6 +165,32 @@ try {
   }
 
   buildTabs();
+  /* bag=1：往背包塞几件装备并自动填搜索词，用于检查搜索结果的「穿搭」按钮 */
+  if (new URLSearchParams(location.search).get("bag") === "1") {
+    S.reb = 6;
+    ensureHeroes();
+    S.heroes.forEach(function (h) { h.lv = 160; });
+    var fams = ["iron", "steel", "bow", "staff", "leather", "robe", "iron", "steel"];
+    var slots = ["weapon", "helmet", "armor", "boots", "gloves", "ring", "helm", "weapon"];
+    for (var bi = 0; bi < fams.length; bi++) {
+      var be = rollEq(fams[bi], 100 + bi * 40, ["weapon","helmet","armor","boots","gloves","ring"][bi % 6], 0);
+      be.rare = Math.min(3, bi % 4);
+      addEq(be);
+    }
+    var firstEq = null;
+    for (var bk in S.slotMap) { if (S.slotMap[bk] && typeof S.slotMap[bk] === "object") { firstEq = S.slotMap[bk]; break; } }
+    if (firstEq) bagSearch = firstEq.n.slice(0, 2);
+    eqHero = 1;
+  }
+
+  /* rb=1：模拟一次转生后的副将状态（清装 + 初始六件套 + 等级归 1） */
+  if (new URLSearchParams(location.search).get("rb") === "1") {
+    ensureHeroes();
+    giveStarterGear();
+    resetHeroesForRebirth();
+    eqHero = 1;
+  }
+
   var tabQ = new URLSearchParams(location.search).get("tab");
   tab = tabQ ? (TABS.findIndex(function (t) { return t.indexOf(tabQ) >= 0; })) : TABS.indexOf("战斗");
   if (tab < 0) tab = TABS.indexOf("战斗");

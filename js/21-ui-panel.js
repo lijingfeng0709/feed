@@ -4,6 +4,12 @@ function renderPanel() {
   const scr = IS_MOBILE ? $("panel").scrollTop : 0;
   buildTabs();
   if (tab >= TABS.length) tab = TABS.length-1;
+  /* 页签索引一律用常量：页签顺序可自由调整而不会串页 */
+  const T_Q = TABS.indexOf("队列"), T_SK = TABS.indexOf("角色"), T_CU = TABS.indexOf("修行"),
+    T_BG = TABS.indexOf("背包"), T_FT = TABS.indexOf("战斗"), T_HR = TABS.indexOf("英雄"),
+    T_MK = TABS.indexOf("市场"), T_FG = TABS.indexOf("锻造"), T_HS = TABS.indexOf("房屋"),
+    T_TS = TABS.indexOf("任务"), T_RB = TABS.indexOf("转生"), T_BL = TABS.indexOf("牛铃商店"),
+    T_AC = TABS.indexOf("账号");
   const T_ADMIN = TABS.indexOf("管理员"), T_CFG = TABS.indexOf("数值配置"), T_LB = TABS.indexOf("🏆 排行榜"), T_HELP = TABS.indexOf("帮助");
   /* 2D 战场只在战斗页显示；舞台位于 panel 之外，不受下文 innerHTML 重建影响 */
   if (typeof bsShow === "function") bsShow(tab === TABS.indexOf("战斗"));
@@ -15,7 +21,7 @@ function renderPanel() {
   }).join("");
   const el = $("panel");
   let h = "";
-  if (tab === 0) {
+  if (tab === T_Q) {
     checkLanes();
     const tl = totalLv();
     h += `<div class="hint">⚡ 并行通道 <b style="color:#ffd479">${laneCount()}/${LANE_MAX}</b> 条｜解锁（总等级，转生不重置）：`
@@ -56,14 +62,17 @@ function renderPanel() {
     h += `<div class="hint">📌 每通道容量 ${QMAX()} 格｜战斗同一时间只能一场｜制造档位封顶Lv249（250+仅无尽掉落）</div>`;
     h += `<div class="row"><span class="name">条件触发</span><span class="info">HP&lt;</span> <input type="number" value="${S.autoHp}" onchange="S.autoHp=Math.min(90,Math.max(5,+this.value));saveGame()">% 自动吃食物｜MP&lt; <input type="number" value="${S.autoMp}" onchange="S.autoMp=Math.min(90,Math.max(5,+this.value));saveGame()">% 自动喝饮料</div>`;
   }
-  else if (tab === 1) {
+  else if (tab === T_HR) {
+    h += heroPageHTML();
+  }
+  else if (tab === T_SK) {
     h += `<div class="hint">17种技能。总等级 ${totalLv()}｜当前上限 <b style="color:#fa0">${effCap()}</b>（基础${cfg("skillCap")}＋转生${S.reb}×60）${S.xpMin>0?`｜📖 经验buff +${((S.xpMult||0)*100)|0}%（剩 ${Math.ceil(S.xpMin)} 分钟）`:""}。</div><table><tr><th>技能</th><th>等级</th><th>经验</th><th>进度</th></tr>`;
     SK.forEach((s)=>{ const x = S.skills[s.id]; const maxed = x.lv >= effCap();
       h += `<tr><td>${s.ic} ${s.n}<span class="info">（${s.cat}）</span></td><td><b>${x.lv}</b>${maxed?' <span style="color:#fa0;font-size:10px">MAX</span>':""}</td><td class="info">${maxed?"—":`${x.xp|0}/${xpNeed(x.lv)}`}</td><td><div class="bar" style="width:120px"><div class="xp" style="width:${maxed?100:x.xp/xpNeed(x.lv)*100}%"></div></div></td></tr>`; });
     h += `</table>`;
     h += `<div class="hint">单项战斗技能最高：<b style="color:#ffd479">Lv${maxCombatLv()}</b>（决定武器穿戴上限，当前可穿 Lv≤${maxCombatLv()} 武器）</div>`;
   }
-  else if (tab === 2) {
+  else if (tab === T_CU) {
     const nd = S.neidan, w = S.wing;
     const ndMax = nd.lv >= ND_MAX_LV;
     h += `<div class="hint">🧿 <b style="color:#c5f">内丹 · 万法增幅</b> —— 每级全属性 <b style="color:#fa0">+0.5%</b>（乘算面板，Lv${ND_MAX_LV}=+${(ND_MAX_LV*0.5).toFixed(0)}%）｜<b style="color:#5c5">转生完整保留</b>｜🧿妖丹(怪5%/无尽5%)+1经验｜💊地灵丹(无尽1000层+3%)=10｜🏮天元丹(无尽2500层+2%/🔔50)=100｜丹药可在锻造页4合1/1拆4，可在🤝玩家市场交易</div>`;
@@ -83,7 +92,7 @@ function renderPanel() {
     }
     h += `<div class="hint">12阶一览：${WING_NAMES.map((n,i)=>`${n}+${(i+1)*5}%`).join(" → ")}｜当前修行总乘算：<b style="color:#fa0">×${((1+nd.lv*0.005)*(1+w.stage*0.05)).toFixed(2)}</b>（内丹×翅膀）</div>`;
   }
-  else if (tab === 3) {
+  else if (tab === T_BG) {
     const AT = S.autoTrash;
     h += `<div class="row" style="background:#1a2440;border:1px solid #4a9eff44">`
       +`<span class="name" style="color:#8af">⚡ 自动处理（掉落即执行，🔒锁定装备免疫）</span>`
@@ -135,9 +144,14 @@ function renderPanel() {
     } else {
       h += `<div class="hint">点击格子选中物品/装备；<b style="color:#8af">装备格右键</b>打开快捷菜单。边框色：灰/绿/蓝/紫/橙/红/金/橙金/青/紫金/白/粉 = 普通→混沌；🎯=自动锻造中。💠星辉砂选中后可输入数量批量兑换金币（牛铃商店页也可批量兑换）。</div>`;
     }
-    h += `<div class="hint" style="margin-top:10px">已穿戴（6槽位，手动锻造请到锻造页）：</div><div class="grid3">`;
+    h += `<div class="hint" style="margin-top:10px">已穿戴（6槽位 · 可切换英雄 · 手动锻造请到锻造页）：</div>`;
+    h += `<div class="row" style="gap:4px;flex-wrap:wrap">`
+      + HERO_DEF.map((hd,i)=>`<button class="act sm" style="background:${eqHero===i?"#2a5":"#555"};${heroUnlocked(i)?"":"opacity:.45"}" onclick="eqHero=${i};renderPanel()">${hd.ic}${hd.n}${activeTeam().indexOf(i)>=0?"✅":""}</button>`).join("")
+      + `<span class="info">装备会穿到 <b style="color:#ffd479">${heroDef(eqHero).ic}${heroDef(eqHero).n}</b> 身上${eqHero>0?`（需英雄等级 ≥ 装备档位）`:""}</span></div>`;
+    const eqSel = heroEq(eqHero);
+    h += `<div class="grid3">`;
     SLOTS.forEach((sl)=>{
-      const e = S.eq[sl.id];
+      const e = eqSel[sl.id];
       h += `<div class="card"><b>${sl.ic} ${sl.n}</b><br>`+(e?`<span class="r${e.rare}" title="${eqFullTitle(e)}">${eqName(e)}</span><br><span class="info">【${RARE_NAMES[e.rare]}·${nameBandName(e.reqLv)}·Lv${e.reqLv}】${eqValStr(e)}</span><br><button class="act sm" style="background:#e55" onclick="unequip('${sl.id}')">卸下</button>`:'<span class="info">空</span>')+`</div>`;
     });
     h += `</div>`;
@@ -181,7 +195,7 @@ function renderPanel() {
     });
     h += `</div>`;
   }
-  else if (tab === 4) {
+  else if (tab === T_FT) {
     const m = curMon(); const p = P(); const D = diff();
     const cdm = p.critDmg + (S.buffCdMin > 0 ? S.buffCd : 0);
     const g = gemTotals();
@@ -190,6 +204,12 @@ function renderPanel() {
       +["melee","ranged","magic"].map((s)=>`<button class="act sm" style="background:${S.style===s?"#2a5":"#555"}" onclick="S.style='${s}';renderPanel()"> ${ {melee:"⚔️近战",ranged:"🏹远程",magic:"🔮魔法"}[s] }</button>`).join("")
       +` <span class="info">命中 <b class="buffTxt">${S.buffHitMin>0?"100%（神水）":(hitRate(S.style==="melee"?p.acc:S.style==="ranged"?p.rng:p.mag, S.style==="melee"?m.evT:S.style==="ranged"?m.evR:m.evM)*100).toFixed(1)+"%"}</b></span>`
       +` <span style="color:#f80">👹 难度 ${D.toFixed(1)}×${S.reb?`｜转生增强 ×${rebCf().toFixed(2)}`:""}</span></div>`;
+    /* 小队与怒气：真正的战斗主体 */
+    h += partyBarHTML();
+    h += rageHTML();
+    h += `<div class="row" style="gap:4px;flex-wrap:wrap"><span class="info">👹 ${m.ic} <b>${m.n}</b> ${ELEM_DEF[m.elem==null?0:m.elem].ic}${ELEM_DEF[m.elem==null?0:m.elem].n}属性｜抗性 ${m.res||0}%｜攻 ${hNum(m.atk)}</span>`
+      + `<span class="info">🦸 上阵 ${activeTeam().length}/${TEAM_MAX}</span>`
+      + `<button class="act sm" style="background:#49f" onclick="tab=${TABS.indexOf("英雄")};renderPanel()">小队编成</button></div>`;
     const endlessOK = canEndless();
     h += `<div class="row endless"><span class="name" style="color:#c5f">🌌 无尽模式</span> `
       +(S.endless
@@ -240,21 +260,14 @@ function renderPanel() {
     /* 血条与双方血量已由上方 2D 战场实时绘制，这里只留一行紧凑数值，避免重复占位 */
     h += `<div class="hint stageHint">👾 <b>${m.ic} ${m.n}</b>｜攻 ${m.atk.toLocaleString()}｜奖励 ${m.xp.toLocaleString()} xp + ${m.gold.toLocaleString()}💰`
       + `｜我的 ${Math.max(0,S.hp|0).toLocaleString()}/${p.maxHp.toLocaleString()} ❤ · ${S.mp|0}/${p.maxMp} 💧｜加速 ${S.speed}×</div>`;
-    h += `<div class="row" style="background:#1a2440;flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="info">🎯 我的属性：</span>`
-      +`<span style="color:#ffd479;font-weight:bold">⚔近战命中 ${p.acc.toLocaleString()}</span>`
-      +`<span style="color:#ffd479;font-weight:bold">💪近战伤害 ${p.pow.toLocaleString()}</span>`
-      +`<span style="color:#ffd479;font-weight:bold">🏹远程命中 ${p.rng.toLocaleString()}</span>`
-      +`<span style="color:#ffd479;font-weight:bold">🔮魔法命中 ${p.mag.toLocaleString()}</span>`
-      +`<span style="color:#8af;font-weight:bold">🛡防御 ${p.def.toLocaleString()}</span>`
-      +`<span style="color:#6af;font-weight:bold">❤血量上限 ${p.maxHp.toLocaleString()}</span></div>`
-      +`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px"><span class="critTxt">💥暴击率 ${p.crit}%</span>`
-      +`<span class="critTxt">🔥暴伤 ${cdm.toLocaleString()}%</span>`
-      +`<span style="color:#6af">⚡攻速 +${p.aspd}%</span>`
-      +`<span style="color:#5c5">🩸吸血 ${p.ls}%</span>`
-      +`<span style="color:#8af;font-weight:bold">🛡当前减伤 ${(dr*100).toFixed(1)}%（vs该怪）</span>`
-      +`<span class="info">🧿内丹×${p.ndMul.toFixed(2)}｜🕊️翅膀×${p.wgMul.toFixed(2)}</span>`
-      +`<span class="${S.buffHitMin>0?"buffTxt":"info"}">🧪命中 ${S.buffHitMin>0?"100%（神水）":"正常"}</span></div></div>`
-      +`<div class="hint">💎 宝石加成合计：⚔攻击+${g.atk}｜🛡防御+${g.def}｜❤血量+${g.hp}｜💥暴伤+${g.critDmg}%（已计入上方属性）｜装备提供：⚔攻击+${p.atkB}｜🛡防御+${p.defB}｜❤血量+${p.hpB}｜减伤公式：40%基础＋防御/(防御+怪攻)×45%，封顶85%</div>`;
+    /* 属性总览：可选看任一上阵英雄的完整面板 */
+    const showI = (activeTeam().indexOf(eqHero) >= 0) ? eqHero : 0;
+    h += `<div class="row" style="background:#1a2440;flex-direction:column;align-items:stretch">`
+      + `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span class="info">🎯 属性总览：</span>`
+      + activeTeam().map((i)=>`<button class="act sm" style="background:${i===showI?"#2a5":"#555"}" onclick="eqHero=${i};renderPanel()">${heroDef(i).ic}${heroDef(i).n}</button>`).join("")
+      + `<span class="info">🛡当前减伤 ${(dmgReduce(P(showI).def, m.atk)*100).toFixed(1)}%（vs该怪）｜🧿内丹×${p.ndMul.toFixed(2)}｜🕊️翅膀×${p.wgMul.toFixed(2)}</span></div>`
+      + statSheetHTML(showI) + `</div>`;
+    h += `<div class="hint">💠 五维（力量/智力/敏捷/活力/坚韧）由装备词条提供，自动换算成攻防面板｜🔥元素增伤对同属性敌人额外生效｜装备提供：⚔攻击+${p.atkB}｜🛡防御+${p.defB}｜❤血量+${p.hpB}｜减伤公式：40%基础＋防御/(防御+怪攻)×45%，封顶85%</div>`;
     if (potSel != null && (potSel < 0 || potSel >= 5)) potSel = null;
     h += `<div class="hint" style="margin:6px 0 2px">🧪 消耗品（战斗中满足条件自动使用，点击格子设置）</div><div class="potGrid">`;
     S.pots.forEach((p2, i) => {
@@ -274,7 +287,7 @@ function renderPanel() {
         +`<button class="act sm" style="background:#2a5" onclick="potSel=null;saveGame();renderPanel()">完成</button></div>`;
     }
   }
-  else if (tab === 5) {
+  else if (tab === T_MK) {
     h += `<div class="hint">拍卖行（NPC）｜<b style="color:#6f6">卖出价 = 买入价 × 80%</b>｜>49金收2%税｜💎宝石/✨无尽材料/💠星辉砂/🧿丹药/🕊️羽翎<b style="color:#f80">不出售</b>（仅掉落/🔔牛铃商店/🤝玩家市场｜💠星辉砂仅掉落+玩家市场）｜<b style="color:#8af">卖出数量上限 = 背包持有量</b></div>`;
     h += `<div class="row"><span class="name">📦 交易数量</span><input type="number" min="1" value="${mkQty}" onchange="mkQty=Math.max(1,+this.value|0)"> <span class="info">买入受市场库存限制；卖出受背包持有量限制（订单不足按兜底价成交）</span></div>`;
     h += `<table><tr><th>物品</th><th>基准价</th><th>市场库存</th><th>买入</th><th>卖出</th><th>背包</th></tr>`;
@@ -293,10 +306,14 @@ function renderPanel() {
     h += `</table>`;
     h += pmUI();
   }
-  else if (tab === 6) {
+  else if (tab === T_FG) {
     h += `<div class="hint">🔮 锻造坊｜强化技能 Lv${lv("enh")} +${(forgeBonus()*100).toFixed(0)}%｜<b style="color:#f80">全局锻造系数 ×${forgeCf().toFixed(1)}</b>｜强化+${ENH_MAX}｜品质上限<b style="color:#fa0">${RARE_NAMES[maxRare()]}</b>（转生解锁）｜背包装备可直接<b style="color:#8af">右键锻造</b>｜<b style="color:#5c5">🎯自动锻造仅限背包装备</b></div>`;
+    h += `<div class="row" style="gap:4px;flex-wrap:wrap">`
+      + HERO_DEF.map((hd,i)=>`<button class="act sm" style="background:${eqHero===i?"#2a5":"#555"};${heroUnlocked(i)?"":"opacity:.45"}" onclick="eqHero=${i};renderPanel()">${hd.ic}${hd.n}</button>`).join("")
+      + `<span class="info">当前强化对象：<b style="color:#ffd479">${heroDef(eqHero).ic}${heroDef(eqHero).n}</b>（Lv${heroAt(eqHero).lv}）</span></div>`;
     h += `<div class="hint" style="margin-top:8px">—— 已穿戴装备（仅手动操作，🎯自动锻造请放背包中设置） ——</div>`;
-    SLOTS.forEach((sl)=>{ const e = S.eq[sl.id]; if (e) h += forgeRow(e, "w:"+sl.id); });
+    const fgSel = heroEq(eqHero);
+    SLOTS.forEach((sl)=>{ const e = fgSel[sl.id]; if (e) h += forgeRow(e, eqHero === 0 ? ("w:"+sl.id) : ("h"+eqHero+":"+sl.id), eqHero); });
     h += `<div class="hint" style="margin-top:14px;color:#a6f">━━━━━ 🔮 合成系统（批量，无弹窗；🔒锁定装备不参与）━━━━━</div>`;
     const groups = {};
     bagEquips().forEach(({e})=>{
@@ -339,13 +356,13 @@ function renderPanel() {
     h += `<div class="hint">🔨 打孔锥持有：${bagN("punch")} 个（无尽500层+掉落）｜打孔费用：10万/40万/90万/160万💰</div>`;
     h += `<div class="hint" style="color:#5cf">✨ 无尽新材料持有：星髓${bagN("xingSui")}｜陨铁${bagN("yunTie")}｜龙筋${bagN("longJin")}｜凤羽${bagN("fengYu")}｜道则${bagN("daoZe")}｜混沌晶${bagN("hunDunJing")}｜🧿妖丹${bagN("yaoDan")}｜💊地灵丹${bagN("diLingDan")}｜🏮天元丹${bagN("tianYuanDan")}｜🕊️羽翎${bagN("yuLing")}</div>`;
   }
-  else if (tab === 7) {
+  else if (tab === T_HS) {
     SK.filter((s)=>s.cat!=="战斗").forEach((s)=>{
       const hvl = S.houses[s.id]||0; const c = houseCost(s.id);
       h += `<div class="row"><span class="name">${s.ic} ${s.n}房屋 Lv.${hvl}</span><span class="info">费用${c}💰</span><button class="act sm" ${S.gold<c?"disabled":""} onclick="upHouse('${s.id}');renderPanel()">建造</button></div>`;
     });
   }
-  else if (tab === 8) {
+  else if (tab === T_TS) {
     h += `<div class="row"><span class="name">🎖️ 任务徽章 +${S.badge}/9</span> <button class="act sm" onclick="upBadge();renderPanel()">升级</button> <button class="act sm" onclick="refreshTasks(false);renderPanel()">刷新任务板</button></div>`;
     S.tasks.forEach((t,i)=>{
       const it = IT[t.id]; if (!it) return;
@@ -353,7 +370,7 @@ function renderPanel() {
     });
     if (!S.tasks.length) refreshTasks(true);
   }
-  else if (tab === 9) {
+  else if (tab === T_RB) {
     const armed = Date.now() - rebirthArm < 5000;
     h += `<div class="row"><span class="name">当前：${S.reb}转｜${S.sp}技能点</span><span class="info">${canRebirth()?"✅ 可转生":"❌ 需任一技能100级"}｜技能上限 <b style="color:#fa0">${effCap()}</b>（每转+60）｜品质解锁 <b style="color:#fa0">${RARE_NAMES[maxRare()]}</b>（每转+1档）｜<b style="color:#c5f">怪物属性 ×${rebCf().toFixed(2)}</b>${S.reb<REB_MAX?`→转后×${Math.pow(1+cfg("rebMonCf"), S.reb+1).toFixed(2)}`:`（已达 ${REB_MAX} 转上限）`}</span></div>`;
     h += `<div class="row"><span class="name" style="color:#ffd479">🏆 转生 / 每日冲榜都会结算入榜：待结算 +${Math.max(0,(S.lifeBest||0)-(S.lbSnapFloor||0))}层 / +${Math.max(0,totalLv()-(S.lbSnapLv||0))}级 → 终身累计 🌌${lbTotalFloor().toLocaleString()}层 / ⭐${lbTotalLv().toLocaleString()}级</span></div>`;
@@ -363,7 +380,7 @@ function renderPanel() {
       +`<span class="info">${armed?'<b style="color:#f80">再次点击红色按钮执行转生</b>':"点击后需5秒内二次确认，防误触（手机通用）"}</span></div>`;
     h += `<div class="hint">⚠️ 转生会：重置技能/装备/房屋/怪物解锁；怪物属性增强；<b style="color:#fa0">但获得：等级上限+60、解锁下一品质、技能点，且🧿内丹、🕊️翅膀、⏩10×加速解锁完整保留，当期层数/等级永久累计进排行榜</b>。${REB_MAX}转后：上限${cfg("skillCap")+REB_MAX*60}、品质全解锁（${RARE_NAMES[RARE_NAMES.length-1]}）。</div>`;
   }
-  else if (tab === 10) {
+  else if (tab === T_BL) {
     h += `<div class="hint">🔔 牛铃商店｜当前牛铃：<b style="color:#ffd479">${S.bell}</b>｜✨无尽材料/🧿丹药/🕊️羽翎<b>常年大量供应</b>｜💠星辉砂已下架（仅无尽1500层+掉落，页内可输入数量批量兑换金币）</div>`;
     h += `<div class="row" style="background:#2a1535;border:1px solid #c5f5;flex-direction:column;align-items:stretch">`
       +`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">`
@@ -411,7 +428,7 @@ function renderPanel() {
     h += `<div class="row"><span class="name">📦 队列位+1（每条并行通道各+1）</span><span class="info">10🔔</span><button class="act sm" onclick="buyPerk('q',10)">购买</button></div>`
       +`<div class="row"><span class="name">🌙 离线上限+2小时</span><span class="info">20🔔</span><button class="act sm" onclick="buyPerk('off',20)">购买</button></div>`;
   }
-  else if (tab === 11) {
+  else if (tab === T_AC) {
     const A = accs();
     h += `<div class="row pnRow" style="flex-direction:column;align-items:stretch">`
       +`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">`

@@ -157,13 +157,26 @@ function newGameState() {
     reb:0, sp:0, kills:{}, perks:{q:0,off:0,mk:0}, spd10:(spd10Unlocked()?1:0),
     neidan:{lv:0,xp:0}, wing:{stage:0},
     speed:1, autoTrash:{mode:0,rare:1},
+    heroes:[], team:[0], teamRage:0,
     deadUntil:0, lastTick:Date.now() };
   migrateBag();
+  ensureHeroes();          /* 五名英雄（副将按条件解锁），队伍先上阵主将一人 */
 }
 let S = null, selSlot = null, bagPage = 0, potSel = null, bagSearch = "", bellQty = 1, ndQty = 1, gbQty = 1, xhQty = 1;
 function deadLeftMs() { return S.deadUntil - Date.now(); }
 function isDead() { return S.deadUntil > Date.now(); }
-function reviveNow() { S.deadUntil = 0; const p = P(); S.hp = p.maxHp; S.mp = p.maxMp; S.monHp = curMon().hp; atkCd = 0; monCd = 1.0; }
+function reviveNow() {
+  S.deadUntil = 0;
+  /* 全队复活：行动条清零，护盾重置 */
+  for (const i of activeTeam()) {
+    const p = P(i); const h = heroAt(i);
+    setHeroHp(i, p.maxHp);
+    if (h) { h.ab = 0; h.deadT = 0; h.sh = 0; h.undCd = 0; }
+  }
+  S.mp = P(0).maxMp;
+  S.monHp = curMon().hp;
+  atkCd = 0; monCd = 1.0; monSkillCd = 8;
+}
 function curMon() { return S.endless ? endlessMon(S.floor) : mon(S.monI, S.monLv); }
 function floorLeftMs() { return FLOOR_LIMIT*1000 - (Date.now() - (S.floorStart||Date.now())); }
 

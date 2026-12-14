@@ -83,6 +83,7 @@
   05-definitions.js   L939-1078   技能 / 动作 / 装备定义 / 怪物定义
   06-config-state.js  L1079-1200  全局数值配置 + 游戏状态
   07-utils-bag.js     L1201-1308  工具函数 + 背包
+  07b-team.js         新增         属性族（五维/元素/机制）+ 多英雄小队 + 队伍协同
   08a-equip-names.js  新增         修仙装备命名数据库（独立 PRNG，不影响数值/掉率）
   08-equipment.js     L1309-1648  装备系统（生成/强化/宝石/合成）
   09-auto-forge.js    L1649-1744  自动锻造
@@ -103,31 +104,32 @@
   99-boot.js          L3917-3921  启动：loadCfg() + initAuth()
   维护提示：新增函数放入对应模块；顶层立即执行的常量（如 POT_ITEMS）必须排在被引用模块之后。
 -->
-<script src="js/00-runtime.js"></script>
-<script src="js/01-cloud.js"></script>
-<script src="js/02-admin-cloud.js"></script>
-<script src="js/03-auth.js"></script>
-<script src="js/04-items.js"></script>
-<script src="js/05-definitions.js"></script>
-<script src="js/06-config-state.js"></script>
-<script src="js/07-utils-bag.js"></script>
-<script src="js/08a-equip-names.js"></script>
-<script src="js/08-equipment.js"></script>
-<script src="js/09-auto-forge.js"></script>
-<script src="js/10-attributes.js"></script>
-<script src="js/11-queue.js"></script>
-<script src="js/12-combat.js"></script>
-<script src="js/13-npc-market.js"></script>
-<script src="js/14-player-market.js"></script>
-<script src="js/15-leaderboard.js"></script>
-<script src="js/16-progression.js"></script>
-<script src="js/17-save.js"></script>
-<script src="js/18-loop.js"></script>
-<script src="js/19-ui-common.js"></script>
-<script src="js/20-ui-help.js"></script>
-<script src="js/21-ui-panel.js"></script>
-<script src="js/22-interactions.js"></script>
-<script src="js/23-battle-scene.js"></script>
-<script src="js/99-boot.js"></script>
+<script src="js/00-runtime.js?v=127"></script>
+<script src="js/01-cloud.js?v=127"></script>
+<script src="js/02-admin-cloud.js?v=127"></script>
+<script src="js/03-auth.js?v=127"></script>
+<script src="js/04-items.js?v=127"></script>
+<script src="js/05-definitions.js?v=127"></script>
+<script src="js/06-config-state.js?v=127"></script>
+<script src="js/07-utils-bag.js?v=127"></script>
+<script src="js/07b-team.js?v=127"></script>
+<script src="js/08a-equip-names.js?v=127"></script>
+<script src="js/08-equipment.js?v=127"></script>
+<script src="js/09-auto-forge.js?v=127"></script>
+<script src="js/10-attributes.js?v=127"></script>
+<script src="js/11-queue.js?v=127"></script>
+<script src="js/12-combat.js?v=127"></script>
+<script src="js/13-npc-market.js?v=127"></script>
+<script src="js/14-player-market.js?v=127"></script>
+<script src="js/15-leaderboard.js?v=127"></script>
+<script src="js/16-progression.js?v=127"></script>
+<script src="js/17-save.js?v=127"></script>
+<script src="js/18-loop.js?v=127"></script>
+<script src="js/19-ui-common.js?v=127"></script>
+<script src="js/20-ui-help.js?v=127"></script>
+<script src="js/21-ui-panel.js?v=127"></script>
+<script src="js/22-interactions.js?v=127"></script>
+<script src="js/23-battle-scene.js?v=127"></script>
+<script src="js/99-boot.js?v=127"></script>
 </body>
 </html>
