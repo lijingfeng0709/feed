@@ -302,7 +302,7 @@ function heroAct(i, p, m, q, cl) {
   const total = dmg + extra;
   S.monHp -= total;
   bfx(crit ? "heroCrit" : "heroHit", total, i);
-  if (crit && total > m.hp*0.5 && !S.endless) log(`💥 ${hd.n} 暴击！造成 ${total.toLocaleString()} 伤害（暴伤 ${cdm}%）`);
+  if (crit && total > m.hp*0.5 && !S.endless) log(`💥 ${hd.n} 暴击！造成 ${dcomma(total)} 伤害（暴伤 ${dpct(cdm)}%）`);
   /* 吸血 */
   if (p.ls > 0) healHero(i, Math.max(1, Math.floor(p.maxHp*p.ls/100)), true);
   if (S.monHp <= 0) killMon(m, q, cl);
@@ -342,7 +342,7 @@ function castTeamUlt(m, q, cl) {
   bfx("ult", dmg, 0);
   if (Date.now() - lastUltLog > 2500) {
     lastUltLog = Date.now();
-    log(`🔥 团队奥义发动！${parts.join("＋")} 合击造成 ${dmg.toLocaleString()} 伤害`);
+    log(`🔥 团队奥义发动！${parts.join("＋")} 合击造成 ${dcomma(dmg)} 伤害`);
   }
   if (S.monHp <= 0) killMon(m, q, cl);
 }
@@ -367,7 +367,7 @@ function dropRareMat(f) {
   if (f >= 1500 && Math.random() < 0.04) {
     const g = f >= 3000 ? 4 : f >= 2500 ? 3 : f >= 2000 ? 2 : 1;
     const id = "xingHui"+g;
-    if (addIt(id,1)) log(`💠 无尽第${f}层掉落 ${IT[id].ic}${IT[id].n}×1！（可兑换 ${GOLD_REDEEM[id].toLocaleString()}💰）`);
+    if (addIt(id,1)) log(`💠 无尽第${f}层掉落 ${IT[id].ic}${IT[id].n}×1！（可兑换 ${dcomma(GOLD_REDEEM[id])}💰）`);
   }
   if (Math.random() < 0.05) { if (addIt("yaoDan",1)) log(`🧿 无尽第${f}层掉落妖丹×1！（内丹材料 +1经验）`); }
   if (f >= 1000 && Math.random() < 0.03) { if (addIt("diLingDan",1)) log(`💊 无尽第${f}层掉落地灵丹×1！（内丹材料 +10经验）`); }

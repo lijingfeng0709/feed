@@ -96,7 +96,7 @@ function useHpPot(id) {
   if (!take(id,1)) return;
   const before = S.hp;
   S.hp = Math.min(p.maxHp, S.hp + p.maxHp*IT[id].hpPct);
-  log(`💗 服用 ${IT[id].n}：恢复 ${Math.floor(S.hp-before).toLocaleString()} HP（当前总血量 ${(IT[id].hpPct*100)|0}%），当前 ${Math.floor(S.hp).toLocaleString()}/${Math.floor(p.maxHp).toLocaleString()}`);
+  log(`💗 服用 ${IT[id].n}：恢复 ${dcomma(S.hp-before)} HP（当前总血量 ${(IT[id].hpPct*100)|0}%），当前 ${dcomma(S.hp)}/${dcomma(p.maxHp)}`);
   renderTop(); renderPanel();
 }
 function eatItem(id) { if (isDead()) { log("💀 死亡状态无法使用物品"); return; } if (take(id,1)) { S.hp = Math.min(P().maxHp, S.hp+IT[id].heal); log(`吃掉 ${IT[id].n}`); renderPanel(); } }

@@ -24,11 +24,7 @@ function buildTabs() {
 let tab = 0, zone = 0, qSel = "milk1", qNum = 10, eqHero = 0;
 /* ===== 小队相关 UI 组件 ===== */
 function hNum(n) {
-  n = Math.floor(+n || 0);
-  if (n >= 1e12) return (n / 1e12).toFixed(2) + "兆";
-  if (n >= 1e8) return (n / 1e8).toFixed(2) + "亿";
-  if (n >= 1e4) return (n / 1e4).toFixed(1) + "万";
-  return String(n);
+  return dnum(n);   /* 数值缩放层：内部大数 → 对外显示 ÷100 */
 }
 function hpPctOf(i) {
   const p = P(i);
@@ -79,10 +75,10 @@ function statSheetHTML(i) {
     + `<span>🛡防御 <b>${hNum(p.def)}</b></span>`
     + `<span>❤生命 <b>${hNum(p.maxHp)}</b></span>`
     + `<span>💨闪避 <b>${hNum(p.eva)}</b></span>`
-    + `<span>💥暴击 <b>${p.crit}%</b></span>`
-    + `<span>🔥暴伤 <b>${hNum(cdm)}%</b></span>`
-    + `<span>⚡攻速 <b>+${p.aspd}%</b></span>`
-    + `<span>⏱行动 <b>+${p.actSpd}%</b></span>`
+    + `<span>💥暴击 <b>${dpct(p.crit)}%</b></span>`
+    + `<span>🔥暴伤 <b>${dpct(cdm)}%</b></span>`
+    + `<span>⚡攻速 <b>+${dpct(p.aspd)}%</b></span>`
+    + `<span>⏱行动 <b>+${dpct(p.actSpd)}%</b></span>`
     + `</div>`;
   for (const g of STA_GROUP) {
     const keys = STA_ORDER.filter((k) => STA[k].g === g.id).filter((k) => {
@@ -115,7 +111,7 @@ function heroPageHTML() {
     h += `<div class="row heroRow" style="border-color:${un ? hd.color + "55" : "#333"}">`
       + `<span class="name" style="color:${un ? hd.color : "#666"}">${hd.ic} ${hd.n} <span class="info">${hd.tag}</span></span>`
       + `<span class="info">${un
-        ? `Lv${h0.lv}${i === 0 ? "（技能同步）" : ""}｜❤${hNum(heroHp(i))}/${hNum(p.maxHp)}｜⚔${hNum(p.pow)}｜🛡${hNum(p.def)}｜经验 ${i === 0 ? "随技能升级" : (h0.lv >= heroLvCap() ? "MAX" : (h0.xp | 0) + "/" + heroXpNeed(h0.lv))}`
+        ? `Lv${h0.lv}${i === 0 ? "（技能同步）" : ""}｜❤${hNum(heroHp(i))}/${hNum(p.maxHp)}｜⚔${hNum(p.pow)}｜🛡${hNum(p.def)}｜经验 ${i === 0 ? "随技能升级" : (h0.lv >= heroLvCap() ? "MAX" : hNum(h0.xp) + "/" + hNum(heroXpNeed(h0.lv)))}`
         : `🔒 ${HERO_UNLOCK[i].d}`}</span>`
       + (un
         ? `<button class="act sm" style="background:${on ? (i === 0 ? "#3a4166" : "#e55") : "#2a5"}" ${i === 0 ? "disabled" : ""} onclick="toggleHeroTeam(${i})">${i === 0 ? "前排主将" : on ? "下阵" : "上阵"}</button>`
@@ -166,8 +162,8 @@ function renderTop() {
   const who = CUR==="guest" ? "游客·"+S.name : (MY_PN[curSlot] || CUR);
   $("top").innerHTML = `<div>👤 <b>${who}</b><span style="color:#8af">（槽${curSlot}）</span>${isAdmin()?' <span class="adminTag">👑管理员</span>':""}</div>`
     +`<button class="act sm" style="background:#3a4166" onclick="logout()">退出</button>`
-    +`<div>💰 <b>${Math.floor(S.gold)}</b></div><div>🔔 <b>${S.bell}</b></div><div>🪙 <b>${S.token}</b></div>`
-    +`<div>总等级 <b>${totalLv()}</b></div><div>❤️ <b>${Math.max(0,S.hp|0)}/${p.maxHp}</b></div><div>💧 <b>${S.mp|0}/${p.maxMp}</b></div>`
+    +`<div>💰 <b>${dnum(S.gold)}</b></div><div>🔔 <b>${dnum(S.bell)}</b></div><div>🪙 <b>${dnum(S.token)}</b></div>`
+    +`<div>总等级 <b>${totalLv()}</b></div><div>❤️ <b>${hNum(Math.max(0,S.hp|0))}/${hNum(p.maxHp)}</b></div><div>💧 <b>${hNum(S.mp|0)}/${hNum(p.maxMp)}</b></div>`
     +deadTag+endTag+atTag+xpTag+hitTag+cdTag+invTag
     +`<div>🧿 <b>Lv${S.neidan.lv}</b></div><div>🕊️ <b>+${S.wing.stage*5}%</b></div>`
     +`<div>🎒 <b>${usedSlots()}</b>格</div><div>✨ <b>Lv${lv("enh")}</b></div><div>🌀 <b>${S.reb}</b>/${REB_MAX}<span style="color:#889">（上限${effCap()}｜品质${RARE_NAMES[maxRare()]}）</span></div>`
@@ -205,7 +201,7 @@ function forgeRow(e, ref, hi) {
   for (let i = 0; i < EQ_HOLES_MAX; i++) {
     const g = (e.gems||[])[i];
     if (i < holes) {
-      if (g) h += `<span class="gemCell">${GEM_T[g.t].ic}${GEM_T[g.t].n}Lv${g.l}（+${gemVal(g.t,g.l)}${g.t==="critDmg"?"%":""}） <button class="act sm" style="background:#e55;padding:0 4px" onclick="unsocketGem(${ra},${i})">✕</button></span>`;
+      if (g) h += `<span class="gemCell">${GEM_T[g.t].ic}${GEM_T[g.t].n}Lv${g.l}（+${g.t==="critDmg"?dpct(gemVal(g.t,g.l)):dnum(gemVal(g.t,g.l))}${g.t==="critDmg"?"%":""}） <button class="act sm" style="background:#e55;padding:0 4px" onclick="unsocketGem(${ra},${i})">✕</button></span>`;
       else {
         const owned = Object.keys(S.bag).filter((id)=>/^gem_/.test(id));
         h += `<span class="gemCell" style="border-style:dashed;color:#889">孔${i+1}空 <select onchange="if(this.value)socketGem(${ra},${i},this.value)"><option value="">选择宝石…</option>${owned.map((id)=>`<option value="${id}">${IT[id].ic}${IT[id].n}×${bagN(id)}</option>`).join("")}</select></span>`;
@@ -256,7 +252,7 @@ function bagSearchHTML() {
     const v = S.slotMap[k];
     if (typeof v === "string") {
       if (IT[v] && (IT[v].n.toLowerCase().includes(q) || v.toLowerCase().includes(q))) {
-        rows += `<div class="row srchRow"><span class="name">${IT[v].ic} ${IT[v].n} ×${bagN(v)}</span><span class="info">基准价${IT[v].val}｜位于第${(+k.split("_")[0])+1}页</span><button class="act sm" onclick="gotoPage(${+k.split("_")[0]});selSlot='${k}';renderPanel()">跳转</button></div>`;
+        rows += `<div class="row srchRow"><span class="name">${IT[v].ic} ${IT[v].n} ×${bagN(v)}</span><span class="info">基准价${dnum(IT[v].val)}｜位于第${(+k.split("_")[0])+1}页</span><button class="act sm" onclick="gotoPage(${+k.split("_")[0]});selSlot='${k}';renderPanel()">跳转</button></div>`;
       }
     } else {
       if (v.n.toLowerCase().includes(q)) {

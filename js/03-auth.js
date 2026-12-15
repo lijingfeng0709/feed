@@ -49,7 +49,13 @@ function showAuth() {
   try {
     cloudProbe().then(() => {
       const el = $("aCloud");
-      if (el && !$("auth").classList.contains("hide")) el.innerHTML = cloudStateText();
+      if (el && !$("auth").classList.contains("hide")) {
+        el.innerHTML = cloudStateText();
+        const m = $("aMsg");
+        if (CLOUD_STATE !== "ok" && CLOUD_STATE !== "unknown" && m && !m.textContent) {
+          authMsg("云端暂不可用：可直接输用户名+密码离线进入，或点「游客试玩」", true);
+        }
+      }
     });
   } catch (e) {}
 }
@@ -90,19 +96,26 @@ async function authGo() {
         log("ℹ️ 云端登录未成功，已用本地账号记录进入（离线模式，云同步暂不可用）");
         log("ℹ️ 原因：" + (CLOUD_LAST_ERR || cloudErrText(errMsg)));
       } else if (localAcc && localAcc.ph !== undefined) {
-        authMsg("❌ 密码错误" + (CLOUD_LAST_ERR ? "（云端提示：" + CLOUD_LAST_ERR + "）" : ""), false);
+        authMsg("❌ 本机记录的密码不匹配" + (CLOUD_LAST_ERR ? "（云端提示：" + CLOUD_LAST_ERR + "）" : ""), false);
         return;
       } else {
-        // ★ 不再用「账号不存在或云端不可用」把真实原因盖掉：云端挂了和密码错必须能分清
+        // ★ 云端连不上 ≠ 账号错：连不上时无法在线校验密码，直接以本机离线账号进入，保证游戏可玩
+        //   只有云端明确回了「账号/密码错误、邮箱未验证」才拒绝，避免用户输错密码也蒙混过关
         const why = CLOUD_LAST_ERR || cloudErrText(errMsg);
-        authMsg("❌ 登录失败：" + why, false);
-        log("ℹ️ 登录失败原因：" + why);
-        if (/云端服务连不上|不可用|连不上/.test(why)) {
-          log("ℹ️ 这不是你的账号问题：云端暂时连不上，可先点「游客试玩」在本机继续玩，云端恢复后再登录同步");
+        const hardReject = /Invalid login credentials|账号不存在|密码错误|邮箱未验证|Email not confirmed/i.test(why);
+        if (!hardReject) {
+          try { await cloudSignOut(); } catch (e) {}
+          A[u] = { ph: hashPw(p), created: Date.now(), offline: true };
+          saveAccs(A);
+          ok = true;
+          log("ℹ️ 云端连不上，已创建本机离线账号「" + u + "」并进入（进度只存本机；云端恢复后可用同账号登录同步）");
+          authMsg("⚠️ 已离线进入：进度仅保存在这台设备，云端恢复后再登录即可同步", true);
         } else {
-          log("ℹ️ 提示：用户名要填注册时用的那个（不是玩家名字/昵称）；换新设备首次登录同样需要云端可用");
+          authMsg("❌ 登录失败：" + why, false);
+          log("ℹ️ 登录失败原因：" + why);
+          log("ℹ️ 提示：用户名要填注册时用的那个（不是玩家名字/昵称）");
+          return;
         }
-        return;
       }
     }
     doLogin(u);
@@ -134,7 +147,18 @@ async function authGo() {
       return;
     }
     if (!ok) {
-      authMsg("❌ 注册失败：" + (CLOUD_LAST_ERR || "云端无响应，请稍后重试"), false);
+      const why = CLOUD_LAST_ERR || "云端无响应";
+      // 云端明确说「已注册 / 需邮箱验证」才拒绝；连不上、超时、404、500 一律转本机离线注册
+      if (!/账号已在云端注册|邮箱已被注册|邮箱未验证/i.test(why)) {
+        A[u] = { ph: hashPw(p), created: Date.now(), offline: true };
+        saveAccs(A);
+        doLogin(u);
+        if ($("aRemember").checked) saveRemember(u, p); else clearRemember();
+        authMsg("⚠️ 云端连不上，已创建本机离线账号：进度只存本机，云端恢复后可用同账号登录", true);
+        setTimeout(showSlotPicker, 300);
+        return;
+      }
+      authMsg("❌ 注册失败：" + why, false);
       return;
     }
     try { await cloudSignIn(u, p); } catch (e) {}

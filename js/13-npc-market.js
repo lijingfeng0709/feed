@@ -54,7 +54,7 @@ function mkBuy(id, n) {
   let got = 0, cost = 0;
   while (n > 0 && m.sell.length) { const o = m.sell[0]; const t = Math.min(n,o.q); cost += o.p*t; got += t; o.q -= t; n -= t; if (!o.q) m.sell.shift(); }
   if (!got) { alert("市场暂无卖单"); return; }
-  if (S.gold < cost) { alert(`❌ 金币不足！\n\n需要 ${cost.toLocaleString()}💰，当前仅有 ${Math.floor(S.gold).toLocaleString()}💰。`); m.sell.unshift({p:Math.floor(cost/got), q:got}); return; }
+  if (S.gold < cost) { alert(`❌ 金币不足！\n\n需要 ${dcomma(cost)}💰，当前仅有 ${dcomma(S.gold)}💰。`); m.sell.unshift({p:Math.floor(cost/got), q:got}); return; }
   S.gold -= cost;
   for (let i = 0; i < got; i++) { if (!addIt(id,1)) { got = i; break; } }
   log(`🛒 买入 ${IT[id].n}×${got}，花 ${cost}💰`);

@@ -178,10 +178,7 @@ function fmtDur(sec) {
   return (h ? h+"h " : "") + ((h||m) ? m+"m " : "") + s + "s";
 }
 function fmtNum(n) {
-  n = Math.floor(n);
-  if (n >= 100000) return (n/1000).toFixed(0)+"K";
-  if (n >= 10000) return (n/1000).toFixed(1).replace(/\.0$/,"")+"K";
-  return n.toLocaleString();
+  return dnum(n);   /* 数值缩放层 */
 }
 function offline() {
   if (!S) return;

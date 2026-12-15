@@ -83,8 +83,8 @@ function cloudStateText() {
   switch (CLOUD_STATE) {
     case "ok": return '<span class="cloudOk">☁️ 云存档已连接</span>';
     case "nolib": return '<span class="cloudNo">☁️ 云存档库未加载（CDN 被拦或断网）</span>';
-    case "down": return '<span class="cloudNo">☁️ 云端不可用（连不上服务器），暂时无法登录云端账号</span>';
-    default: return '<span class="cloudNo">☁️ 云端不可用（HTTP ' + String(CLOUD_STATE).replace("http", "") + '），请稍后重试</span>';
+    case "down": return '<span class="cloudNo">☁️ 云端连不上（服务器不可用）——不影响游玩：直接输用户名+密码即可离线进入，进度存本机</span>';
+    default: return '<span class="cloudNo">☁️ 云端不可用（HTTP ' + String(CLOUD_STATE).replace("http", "") + '）——仍可直接输用户名+密码离线进入，进度存本机</span>';
   }
 }
 function sbErr(e) {
@@ -94,14 +94,18 @@ function sbErr(e) {
 }
 
 async function cloudSignUp(u, p) {
-  if (!CLOUD_ON()) { authMsg("❌ Supabase 库未加载（CDN 被墙或断网），请检查网络", false); return false; }
-  const { data, error } = await sb.auth.signUp({ email: sbEmail(u), password: p });
+  if (!CLOUD_ON()) { CLOUD_LAST_ERR = "云端库未加载（CDN 失败或断网）"; authMsg("❌ Supabase 库未加载（CDN 被墙或断网），请检查网络", false); return false; }
+  let resp = null;
+  try { resp = await sb.auth.signUp({ email: sbEmail(u), password: p }); }
+  catch (e) { resp = { data: null, error: e }; }
+  const data = resp ? resp.data : null;
+  const error = resp ? resp.error : null;
   if (error) { sbErr(error); return false; }
   if (data && !data.session && data.user && data.user.identities && data.user.identities.length === 0) {
-    authMsg("❌ 该邮箱已被注册（云端已有同名账号），请直接登录", false); return false;
+    CLOUD_LAST_ERR = "账号已在云端注册"; authMsg("❌ 该邮箱已被注册（云端已有同名账号），请直接登录", false); return false;
   }
   if (data && !data.session) {
-    authMsg("❌ 云端要求邮箱验证：请到 Supabase → Authentication → Email 关闭 Confirm email", false); return false;
+    CLOUD_LAST_ERR = "账号已在云端注册"; authMsg("❌ 云端要求邮箱验证：请到 Supabase → Authentication → Email 关闭 Confirm email", false); return false;
   }
   return true;
 }
@@ -353,7 +357,7 @@ async function showSlotPicker() {
         const tl = use.skills ? Object.values(use.skills).reduce((a,s)=>a+(s.lv||1),0) : 0;
         const src = (d.local && d.cloud) ? ((d.cloud.lastTick||0) >= (d.local.lastTick||0) ? "☁️云端" : "💾本地") : (d.cloud ? "☁️云端" : "💾本地");
         const t = new Date(use.lastTick || 0).toLocaleString();
-        info = `👤 <b>${use.name || "-"}</b>｜总等级 <b style="color:#ffd479">${tl}</b>｜💰${Math.floor(use.gold||0).toLocaleString()}｜🌀${use.reb||0}转｜🌌当世${use.lifeBest||0}层<br><span class="info">${src}保存于 ${t}</span>`;
+        info = `👤 <b>${use.name || "-"}</b>｜总等级 <b style="color:#ffd479">${tl}</b>｜💰${dnum(use.gold||0)}｜🌀${use.reb||0}转｜🌌当世${use.lifeBest||0}层<br><span class="info">${src}保存于 ${t}</span>`;
       }
       h += `<div class="row" style="background:#1c2036;flex-direction:column;align-items:stretch">`
         +`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="name" style="color:#8af">存档槽 ${n}</span></div>`

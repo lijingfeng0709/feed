@@ -135,9 +135,10 @@ const hitRate = (a,e) => {
 function statTxt(k, v) {
   if (!v) return "";
   const s = STA[k];
-  if (k === "regen") return `💗回血+${(v/10).toFixed(1)}%/s`;
-  if (!s) return `${k}+${v}`;
-  if (k === "shield") return `🔰${s.n}+${v}`;
-  if (s.pct) return `${s.ic}${s.n}+${v}%`;
-  return `${s.ic}${s.n}+${v}`;
+  /* 数值缩放层 */
+  if (k === "regen") return `💗回血+${d1(v)}%/s`;
+  if (!s) return `${k}+${dnum(v)}`;
+  if (k === "shield") return `🔰${s.n}+${dnum(v)}`;
+  if (s.pct) return `${s.ic}${s.n}+${dpct(v)}%`;
+  return `${s.ic}${s.n}+${dnum(v)}`;
 }

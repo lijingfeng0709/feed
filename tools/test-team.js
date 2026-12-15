@@ -6,7 +6,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const ORDER = [
-  "00-runtime.js", "04-items.js", "05-definitions.js", "06-config-state.js",
+  "00-runtime.js", "00-scale.js", "04-items.js", "05-definitions.js", "06-config-state.js",
   "07-utils-bag.js", "07b-team.js", "08a-equip-names.js", "08-equipment.js",
   "10-attributes.js", "12-combat.js", "16-progression.js"
 ];

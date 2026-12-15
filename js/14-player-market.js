@@ -23,7 +23,7 @@ function pmPriceRange(id, cur) {
 function updPmDefPrice() {
   const it = $("pmItem"); if (!it || !it.value || !IT[it.value]) return;
   const cur = $("pmCur") ? $("pmCur").value : "gold";
-  $("pmPrice").value = pmPriceRange(it.value, cur).def;
+  $("pmPrice").value = DS(pmPriceRange(it.value, cur).def);
 }
 async function syncFromCloud() {
   try {
@@ -76,7 +76,7 @@ function pmUI() {
   if (!pmCanUse()) return `<div class="hint" style="color:#5cf;margin-top:10px">🤝 玩家市场：需注册账号并登录云端后开放（游客不可交易）</div>`;
   let h = `<div class="hint" style="color:#5cf;margin-top:14px">━━━━━ 🤝 玩家市场（挂单制｜💰金币/🔔牛铃双币种｜成交收2%税｜每人最多20个挂单｜定价=系统基准价±50%）━━━━━</div>`;
   const sellables = Object.keys(S.bag).filter((id)=>PM_TRADEABLE.test(id));
-  const defP = sellables.length ? pmPriceRange(sellables[0], "gold").def : 100;
+  const defP = sellables.length ? DS(pmPriceRange(sellables[0], "gold").def) : 1;
   h += `<div class="row pmRow" style="flex-direction:column;align-items:stretch">`
     +`<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">`
     +`<span class="name pmTag">📤 挂单出售</span>`
@@ -95,7 +95,7 @@ function pmUI() {
       const it = IT[o.item_id];
       const cu = (o.currency === "bell") ? "🔔" : "💰";
       h += `<tr class="pmMine"><td>${it?it.ic+it.n:o.item_id}</td><td>${o.qty}</td>`
-        +`<td><b style="color:#ffd479">${o.unit_price.toLocaleString()}${cu}</b></td>`
+        +`<td><b style="color:#ffd479">${dnum(o.unit_price)}${cu}</b></td>`
         +`<td class="info">${new Date(o.created_at).toLocaleString()}</td>`
         +`<td><button class="act sm" style="background:#a6f" onclick="pmUpdatePrice(${o.id})">✏️改价</button> <button class="act sm" style="background:#e55" onclick="pmCancel(${o.id})">撤单返还</button></td></tr>`;
     });
@@ -114,8 +114,8 @@ function pmUI() {
       const mine = (o.seller_id === PM_UID);
       const cu = (o.currency === "bell") ? "🔔" : "💰";
       h += `<tr class="${mine?"pmMine":"pmRow"}"><td>${it?it.ic+it.n:o.item_id}</td><td>${o.qty}</td>`
-        +`<td><b style="color:${o.currency==="bell"?"#c5f":"#ffd479"}">${o.unit_price.toLocaleString()}${cu}</b></td>`
-        +`<td>${(o.unit_price*o.qty).toLocaleString()}${cu}</td>`
+        +`<td><b style="color:${o.currency==="bell"?"#c5f":"#ffd479"}">${dnum(o.unit_price)}${cu}</b></td>`
+        +`<td>${dnum(o.unit_price*o.qty)}${cu}</td>`
         +`<td class="info">${mine?"<b style='color:#5c5'>我</b>":String(o.seller_name||"-").slice(0,12)}</td>`
         +`<td>${mine?"<span class='info'>自己的单</span>":`<input type="number" min="1" max="${o.qty}" value="${Math.min(o.qty,1)}" style="width:45px" id="bq_${o.id}">`
           +`<button class="act sm" style="background:#5cf" onclick="pmBuy(${o.id})">买入</button>`}</td></tr>`;
@@ -129,7 +129,8 @@ let PM_UID = null;
 async function pmInitUid() { if (pmCanUse() && !PM_UID) PM_UID = await cloudUid(); }
 async function pmPlace() {
   if (pmBusy) return;
-  const itemId = $("pmItem").value, qty = +$("pmQty").value, price = +$("pmPrice").value;
+  const itemId = $("pmItem").value, qty = +$("pmQty").value, priceDisp = +$("pmPrice").value;
+  const price = fromDisp(priceDisp);   /* 数值缩放层：显示值 → 内部值（RPC/数据库仍用内部口径） */
   const cur = $("pmCur") ? $("pmCur").value : "gold";
   if (!itemId) { log("⚠️ 请选择要挂单的物品"); return; }
   if (!qty || qty < 1) { log("⚠️ 数量必须≥1"); return; }
@@ -137,15 +138,15 @@ async function pmPlace() {
   if (qty > bagN(itemId)) { log(`⚠️ 持有量不足：${IT[itemId].n}×${bagN(itemId)}`); return; }
   const rg = pmPriceRange(itemId, cur);
   if (price < rg.lo || price > rg.hi) {
-    alert(`❌ 价格设置不合理！\n\n「${IT[itemId].n}」（${PM_CUR[cur].n}计价）\n系统基准价：${rg.base} ${PM_CUR[cur].ic}\n允许区间：${rg.lo} ~ ${rg.hi}（基准价的±50%）\n你设置的单价：${price}\n\n提示：默认价为系统基准价的90%（${rg.def} ${PM_CUR[cur].ic}）`);
+    alert(`❌ 价格设置不合理！\n\n「${IT[itemId].n}」（${PM_CUR[cur].n}计价）\n系统基准价：${dnum(rg.base)} ${PM_CUR[cur].ic}\n允许区间：${dnum(rg.lo)} ~ ${dnum(rg.hi)}（基准价的±50%）\n你设置的单价：${dnum(price)}\n\n提示：默认价为系统基准价的90%（${dnum(rg.def)} ${PM_CUR[cur].ic}）`);
     return;
   }
-  if (!confirm(`确认挂单出售？\n\n${IT[itemId].ic}${IT[itemId].n}×${qty} @ ${price.toLocaleString()} ${PM_CUR[cur].ic}/个\n总价 ${(price*qty).toLocaleString()} ${PM_CUR[cur].ic}（成交后收2%税）\n\n材料将立即从背包转入市场托管。`)) return;
+  if (!confirm(`确认挂单出售？\n\n${IT[itemId].ic}${IT[itemId].n}×${qty} @ ${dnum(price)} ${PM_CUR[cur].ic}/个\n总价 ${dnum(price*qty)} ${PM_CUR[cur].ic}（成交后收2%税）\n\n材料将立即从背包转入市场托管。`)) return;
   pmBusy = true;
   try {
     const { error } = await sb.rpc("market_place_order", { p_item_id: itemId, p_qty: qty, p_unit_price: price, p_slot: curSlot, p_currency: cur });
     if (error) throw error;
-    log(`📤 挂单成功：${IT[itemId].n}×${qty} @${price.toLocaleString()}${PM_CUR[cur].ic}/个`);
+    log(`📤 挂单成功：${IT[itemId].n}×${qty} @${dnum(price)}${PM_CUR[cur].ic}/个`);
   } catch (e) {
     log("❌ 挂单失败：" + (e.message || e));
     pmSqlHint(e);
@@ -163,13 +164,13 @@ async function pmBuy(orderId) {
   const o = pmOrders.find((x)=>x.id === orderId);
   if (!o) { log("⚠️ 挂单不存在，请刷新"); return; }
   const cu = (o.currency === "bell") ? "🔔" : "💰";
-  if (!confirm(`确认买入？\n\n${IT[o.item_id]?IT[o.item_id].n:o.item_id}×${Math.min(qty,o.qty)} @ ${o.unit_price.toLocaleString()}${cu}/个\n共 ${(o.unit_price*Math.min(qty,o.qty)).toLocaleString()}${cu}（含2%税，由卖家承担）`)) return;
+  if (!confirm(`确认买入？\n\n${IT[o.item_id]?IT[o.item_id].n:o.item_id}×${Math.min(qty,o.qty)} @ ${dnum(o.unit_price)}${cu}/个\n共 ${dnum(o.unit_price*Math.min(qty,o.qty))}${cu}（含2%税，由卖家承担）`)) return;
   pmBusy = true;
   try {
     const { data, error } = await sb.rpc("market_buy_order", { p_order_id: orderId, p_buy_qty: qty, p_slot: curSlot });
     if (error) throw error;
     const rcu = (data && data.currency === "bell") ? "🔔" : "💰";
-    log(`🤝 买入成功：×${data.bought}，花费 ${(+data.cost).toLocaleString()}${rcu}`);
+    log(`🤝 买入成功：×${data.bought}，花费 ${dnum(data.cost)}${rcu}`);
   } catch (e) {
     log("❌ 买入失败：" + (e.message || e));
     pmSqlHint(e);
@@ -204,19 +205,19 @@ async function pmUpdatePrice(orderId) {
   if (!o) { log("⚠️ 找不到该挂单，请刷新"); return; }
   const cur = o.currency || "gold";
   const rg = pmPriceRange(o.item_id, cur);
-  const inp = prompt(`✏️ 修改挂单价格\n\n${IT[o.item_id]?IT[o.item_id].n:o.item_id}（${PM_CUR[cur].n}计价）\n系统基准价：${rg.base}｜允许区间：${rg.lo} ~ ${rg.hi}\n当前单价：${o.unit_price.toLocaleString()} ${PM_CUR[cur].ic}\n\n请输入新单价（${rg.lo}~${rg.hi}，超出将弹窗拦截）：`, o.unit_price);
+  const inp = prompt(`✏️ 修改挂单价格\n\n${IT[o.item_id]?IT[o.item_id].n:o.item_id}（${PM_CUR[cur].n}计价）\n系统基准价：${dnum(rg.base)}｜允许区间：${dnum(rg.lo)} ~ ${dnum(rg.hi)}\n当前单价：${dnum(o.unit_price)} ${PM_CUR[cur].ic}\n\n请输入新单价（${dnum(rg.lo)}~${dnum(rg.hi)}，超出将弹窗拦截）：`, DS(o.unit_price));
   if (inp === null) return;
-  const np = Math.floor(+inp);
+  const np = fromDisp(inp);   /* 数值缩放层：显示值 → 内部值 */
   if (!np || np < 1) { log("⚠️ 价格无效"); return; }
   if (np < rg.lo || np > rg.hi) {
-    alert(`❌ 价格设置不合理！\n\n允许区间：${rg.lo} ~ ${rg.hi}（系统基准价 ${rg.base} 的±50%）\n你输入的：${np}`);
+    alert(`❌ 价格设置不合理！\n\n允许区间：${dnum(rg.lo)} ~ ${dnum(rg.hi)}（系统基准价 ${dnum(rg.base)} 的±50%）\n你输入的：${dnum(np)}`);
     return;
   }
   pmBusy = true;
   try {
     const { error } = await sb.rpc("market_update_price", { p_order_id: orderId, p_new_price: np });
     if (error) throw error;
-    log(`✏️ 改价成功：${o.unit_price.toLocaleString()} → ${np.toLocaleString()} ${PM_CUR[cur].ic}/个（${IT[o.item_id]?IT[o.item_id].n:o.item_id}）`);
+    log(`✏️ 改价成功：${dnum(o.unit_price)} → ${dnum(np)} ${PM_CUR[cur].ic}/个（${IT[o.item_id]?IT[o.item_id].n:o.item_id}）`);
   } catch (e) {
     log("❌ 改价失败：" + (e.message || e));
     pmSqlHint(e);
@@ -240,7 +241,7 @@ async function claimMarket() {
     const g = +d.gold || 0, b = +d.bell || 0;
     if (g > 0 || b > 0) {
       S.gold += g; S.bell += b;
-      log(`🤝 市场结算：收到卖出所得 ${g>0?g.toLocaleString()+"💰":""}${(g>0&&b>0)?" ＋ ":""}${b>0?b+"🔔":""}（已入账）`);
+      log(`🤝 市场结算：收到卖出所得 ${g>0?dnum(g)+"💰":""}${(g>0&&b>0)?" ＋ ":""}${b>0?dnum(b)+"🔔":""}（已入账）`);
       saveGame(); renderTop();
     }
   } catch (e) {}

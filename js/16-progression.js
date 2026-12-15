@@ -46,9 +46,9 @@ function buyBell(id, cost, qty) {
 function goldToBell(qty) {
   qty = Math.max(1, Math.floor(qty|0));
   const cost = GOLD_PER_BELL * qty;
-  if (S.gold < cost) { log(`🔁 金币不足：兑换 ${qty}🔔 需 ${cost.toLocaleString()}💰，现有 ${Math.floor(S.gold).toLocaleString()}💰`); return; }
+  if (S.gold < cost) { log(`🔁 金币不足：兑换 ${qty}🔔 需 ${dcomma(cost)}💰，现有 ${dcomma(S.gold)}💰`); return; }
   S.gold -= cost; S.bell += qty;
-  log(`🔁 金币兑换成功：${cost.toLocaleString()}💰 → ${qty}🔔（当前牛铃 ${S.bell}）`);
+  log(`🔁 金币兑换成功：${dcomma(cost)}💰 → ${qty}🔔（当前牛铃 ${dnum(S.bell)}）`);
   renderTop(); renderPanel();
 }
 function redeemGold(id, qty) {
@@ -59,7 +59,7 @@ function redeemGold(id, qty) {
   qty = Math.min(want, have);
   if (!take(id, qty)) return;
   S.gold += g*qty;
-  log(`💰 兑换 ${IT[id].ic}${IT[id].n}×${qty} → ${(g*qty).toLocaleString()} 金币${want > have ? "（持有量不足，已按全部兑换）" : ""}！`);
+  log(`💰 兑换 ${IT[id].ic}${IT[id].n}×${qty} → ${dcomma(g*qty)} 金币${want > have ? "（持有量不足，已按全部兑换）" : ""}！`);
   renderTop(); renderPanel();
 }
 
@@ -91,7 +91,7 @@ function upWing() {
   if (w.stage >= 12) { log("🕊️ 已达混沌之翼（最高阶）"); return; }
   const need = WING_FEATHER[w.stage], gold = wingGold(w.stage);
   if (bagN("yuLing") < need || S.gold < gold) {
-    log(`🕊️ 升阶材料不足：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${goldTxt(gold)}💰（现有${Math.floor(S.gold).toLocaleString()}）`);
+    log(`🕊️ 升阶材料不足：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${goldTxt(gold)}💰（现有${dcomma(S.gold)}）`);
     return;
   }
   take("yuLing", need); S.gold -= gold;

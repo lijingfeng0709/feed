@@ -40,7 +40,7 @@ function take(id, n) {
 function bagEquips() { const r = []; for (const k in S.slotMap) { const v = S.slotMap[k]; if (v && typeof v === "object") r.push({key:k,e:v}); } return r; }
 function lackOf(mats, gold) {
   const lack = [];
-  if (gold != null && S.gold < gold) lack.push(`💰金币（还需 ${(gold-S.gold).toLocaleString()}）`);
+  if (gold != null && S.gold < gold) lack.push(`💰金币（还需 ${dcomma(gold-S.gold)}）`);
   for (const k in (mats||{})) { const need = mats[k]-bagN(k); if (need > 0) lack.push(`${IT[k].ic}${IT[k].n}（还需 ${need} 个，现有 ${bagN(k)}）`); }
   return lack.length ? lack.join("、") : null;
 }

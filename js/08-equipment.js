@@ -53,7 +53,7 @@ function capGoldCost(g) {
 }
 /* 金币友好显示：5亿 / 1.5亿 / 2300万 / 8,000 */
 function goldTxt(g) {
-  g = Math.floor(+g);
+  g = Math.floor(DS(g));   /* 数值缩放层 */
   if (!isFinite(g) || g < 0) g = 0;
   if (g >= 1e8) { const v = g / 1e8; return (v % 1 ? v.toFixed(2).replace(/0+$/, "").replace(/\.$/, "") : v.toFixed(0)) + "亿"; }
   if (g >= 1e4) { const v = g / 1e4; return (v % 1 ? v.toFixed(1) : v.toFixed(0)) + "万"; }
@@ -245,17 +245,18 @@ function eqValStr(e) {
   const rank = (k) => baseK.indexOf(k) >= 0 ? baseK.indexOf(k) : (k === mk ? 10 : (DIM_KEYS.indexOf(k) >= 0 ? 11 : 20));
   entries.sort((a, b) => rank(a[0]) - rank(b[0]));
   return entries.map(([k,x])=>{
-    if (k==="regen") return `回血+${(x/10).toFixed(1)}%/s`;
+    /* 数值缩放层：点数 ÷100，百分比数值也 ÷100（用户要求所有数字统一缩小） */
+    if (k==="regen") return `回血+${d1(x)}%/s`;
     const s = STA[k];
-    if (!s) return `${ST_LABEL[k]||k}+${x}`;
-    if (k==="shield") return `🔰护盾+${x}`;
+    if (!s) return `${ST_LABEL[k]||k}+${dnum(x)}`;
+    if (k==="shield") return `🔰护盾+${dnum(x)}`;
     if (ST_LABEL[k]) {
-      /* 只有百分比属性加 %：生命/防御/闪避/攻击是固定数值，不能写成 +33300% */
-      if (!ST_PCT[k]) return `${ST_LABEL[k]}+${x}`;
-      return k === "critDmg" ? `${ST_LABEL[k]}${x}%` : `${ST_LABEL[k]}+${x}%`;
+      /* 只有百分比属性加 %：生命/防御/闪避/攻击是固定数值，不能写成 +333% */
+      if (!ST_PCT[k]) return `${ST_LABEL[k]}+${dnum(x)}`;
+      return k === "critDmg" ? `${ST_LABEL[k]}${dpct(x)}%` : `${ST_LABEL[k]}+${dpct(x)}%`;
     }
-    if (s.pct) return `${s.n}+${x}%`;
-    return `${s.n}+${x}`;
+    if (s.pct) return `${s.n}+${dpct(x)}%`;
+    return `${s.n}+${dnum(x)}`;
   }).join(" ");
 }
 const gemCount = (e) => (Array.isArray(e.gems) ? e.gems.filter(Boolean).length : 0);
@@ -455,7 +456,7 @@ function punchEq(ref) {
   if ((e.holes||0) >= EQ_HOLES_MAX) { log("该装备已达4孔上限"); return; }
   const c = punchCost(e);
   const lack = lackOf(c.mats, c.gold);
-  if (lack) { alert(`❌ 打孔失败——材料不足！\n\n缺少：${lack}\n\n（需要 🔨打孔锥×1 ＋ ${c.gold.toLocaleString()}💰）`); return; }
+  if (lack) { alert(`❌ 打孔失败——材料不足！\n\n缺少：${lack}\n\n（需要 🔨打孔锥×1 ＋ ${dcomma(c.gold)}💰）`); return; }
   payCost(c.mats, c.gold);
   e.holes = (e.holes||0)+1;
   while ((e.gems||[]).length < e.holes) e.gems.push(null);

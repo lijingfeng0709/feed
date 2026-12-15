@@ -6,7 +6,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const ORDER = [
-  "00-runtime.js", "04-items.js", "05-definitions.js", "06-config-state.js",
+  "00-runtime.js", "00-scale.js", "04-items.js", "05-definitions.js", "06-config-state.js",
   "07-utils-bag.js", "07b-team.js", "08a-equip-names.js", "08-equipment.js", "10-attributes.js",
   "12-combat.js"
 ];
@@ -436,7 +436,7 @@ ok(!legacyErr, "全零新属性的装备可正常战斗" + (legacyErr ? "：" + 
   ok(!!evaStr && /💨闪\+\d+(\s|$)/.test(evaStr), "首饰闪避显示为固定数值（💨闪+数字）");
   ok(!/💨闪\+\d+(\.\d+)?%/.test(evaStr), "首饰闪避不带百分号");
   /* 真正的百分比属性仍要带 % */
-  ok(/破甲\+\d+%/.test(hpStr) || /减伤\+\d+%/.test(hpStr) || /暴击\+\d+%/.test(hpStr), "百分比词条（破甲/减伤/暴击）仍保留 %");
+  ok(/破甲\+\d+(\.\d+)?%/.test(hpStr) || /减伤\+\d+(\.\d+)?%/.test(hpStr) || /暴击率?\+\d+(\.\d+)?%/.test(hpStr), "百分比词条（破甲/减伤/暴击）仍保留 %（数值已缩小100倍，可为小数）");
 }
 
 /* ================= 汇总 ================= */

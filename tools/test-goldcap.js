@@ -10,7 +10,8 @@ ctx.S = { reb: 0 };
 vm.createContext(ctx);
 
 /* 08 依赖 07b-team.js 的属性表（STA/DIM_KEYS），先加载；07b 顶层只有声明，无副作用 */
-let code = fs.readFileSync(path.join(__dirname, "../js/07b-team.js"), "utf8");
+let code = fs.readFileSync(path.join(__dirname, "../js/00-scale.js"), "utf8");
+code += "\n" + fs.readFileSync(path.join(__dirname, "../js/07b-team.js"), "utf8");
 code += "\n" + fs.readFileSync(path.join(__dirname, "../js/08-equipment.js"), "utf8");
 code += "\nglobalThis.__out = { QUAL, UPGRADE, enhCost, enhFullCost, extCost, punchCost, capGoldCost, goldTxt, GOLD_COST_CAP, LV_TIERS };";
 vm.runInContext(code, ctx, { filename: "08-equipment.js" });
@@ -31,10 +32,10 @@ ok(O.capGoldCost(499999999) === 499999999, "capGoldCost(未超) 原样");
 ok(O.capGoldCost(-5) === 0, "capGoldCost(负数) → 0");
 ok(O.capGoldCost("abc") === 0, "capGoldCost(NaN) → 0");
 ok(O.capGoldCost(undefined) === 0, "capGoldCost(undefined) → 0");
-ok(O.goldTxt(500000000) === "5亿", "goldTxt(5亿) = " + O.goldTxt(500000000));
-ok(O.goldTxt(150000000) === "1.5亿", "goldTxt(1.5亿) = " + O.goldTxt(150000000));
-ok(O.goldTxt(23000000) === "2300万", "goldTxt(2300万) = " + O.goldTxt(23000000));
-ok(O.goldTxt(8000) === "8,000", "goldTxt(8000) = " + O.goldTxt(8000));
+ok(O.goldTxt(500000000) === "500万", "goldTxt(5亿→缩小后500万) = " + O.goldTxt(500000000));
+ok(O.goldTxt(150000000) === "150万", "goldTxt(1.5亿→缩小后150万) = " + O.goldTxt(150000000));
+ok(O.goldTxt(23000000) === "23万", "goldTxt(2300万→缩小后23万) = " + O.goldTxt(23000000));
+ok(O.goldTxt(8000) === "80", "goldTxt(8000→缩小后80) = " + O.goldTxt(8000));
 
 /* 2. 升品质表：全部 ≤ 5亿，且低档价格未被误改 */
 const qualBad = O.QUAL.filter((q) => q && q.gold > CAP);

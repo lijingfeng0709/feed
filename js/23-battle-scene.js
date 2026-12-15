@@ -57,11 +57,7 @@ function bsRgba(c, al) {
   return `rgba(${a[0]},${a[1]},${a[2]},${al})`;
 }
 function bsNum(n) {
-  n = Math.round(+n || 0);
-  if (n >= 1e12) return (n / 1e12).toFixed(2) + "兆";
-  if (n >= 1e8) return (n / 1e8).toFixed(2) + "亿";
-  if (n >= 1e4) return (n / 1e4).toFixed(1) + "万";
-  return String(n);
+  return dnum(n);   /* 数值缩放层 */
 }
 function bsTrim(s, n) {
   s = String(s || "");

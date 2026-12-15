@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>e2e offline login probe</title></head>
+<body>
+<div id="out">WAITING</div>
+<iframe id="f" src="../index.html" style="width:1200px;height:800px;border:0"></iframe>
+<script>
+(function () {
+  var done = false;
+  function finish(s) { if (!done) { done = true; document.getElementById("out").textContent = s; } }
+  setTimeout(function () { finish("TIMEOUT"); }, 18000);
+  var f = document.getElementById("f");
+  f.onload = function () {
+    setTimeout(function () {
+      try {
+        var d = f.contentDocument;
+        var w = f.contentWindow;
+        if (!d.getElementById("aUser")) { finish("ERR|no auth form"); return; }
+        d.getElementById("aUser").value = "e2euser";
+        d.getElementById("aPass").value = "abc123";
+        var p = w.authGo();
+        Promise.resolve(p).then(function () {
+          setTimeout(function () {
+            var msg = d.getElementById("aMsg") ? d.getElementById("aMsg").textContent : "";
+            var slot = d.getElementById("slotPick") ? d.getElementById("slotPick").style.display : "missing";
+            var auth = d.getElementById("auth") ? d.getElementById("auth").className : "missing";
+            try {
+              w.chooseSlot(1);
+              setTimeout(function () {
+                var app = d.getElementById("app");
+                finish("FULL|" + JSON.stringify({
+                  loginMsg: msg, slotPickAfter: slot, auth: auth,
+                  slotNow: d.getElementById("slotPick").style.display,
+                  appVis: app ? app.style.visibility : "missing",
+                  appLen: app ? app.innerHTML.length : 0,
+                  gameState: !!w.eval('typeof S !== "undefined" && S && !!S.skills')
+                }));
+              }, 1000);
+            } catch (e2) { finish("ERR_CHOOSE|" + (e2 && e2.message || e2)); }
+          }, 800);
+        }).catch(function (e) { finish("ERR|" + (e && e.message || e)); });
+      } catch (e) { finish("ERR|" + (e && e.message || e)); }
+    }, 1200);
+  };
+})();
+</script>
+</body>
+</html>
