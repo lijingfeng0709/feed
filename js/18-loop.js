@@ -2,7 +2,11 @@
 /* ============================================================
    ★ 模块 Q：主循环
    ============================================================ */
-let mkTimer = 0, saveT = 0, simAcc = 0, uiT = 0, afT = 0;
+let mkTimer = 0, simAcc = 0, uiT = 0, afT = 0;
+/* ★ 系统自动存档：每 10 分钟一次（按真实时间戳判定，不受加速倍率与后台节流影响） */
+const AUTO_SAVE_SEC = 600;
+let lastAutoSaveT = Date.now();
+function resetAutoSaveTimer() { lastAutoSaveT = Date.now(); }
 function simCore(sec) {
   if (S.teaMin > 0) S.teaMin = Math.max(0, S.teaMin-sec/60);
   if (S.xpMin > 0) S.xpMin = Math.max(0, S.xpMin-sec/60);
@@ -20,8 +24,11 @@ function loop() {
   if (!isFinite(real) || real < 0) real = 0;   /* 时钟回拨 / lastTick 损坏时不让主循环卡死 */
   real = Math.min(real, 5);
   S.lastTick = now;
-  saveT += real;
-  if (saveT > 5) { saveT = 0; saveGame(); }
+  if (now - lastAutoSaveT >= AUTO_SAVE_SEC * 1000) {
+    lastAutoSaveT = now;
+    saveGame();
+    log("💾 自动存档完成（每10分钟一次，关闭页面前可手动存档）");
+  }
   afT += real;
   if (afT >= 1) { afT = 0; autoForgeTick(); }
   simAcc += real*(S.speed||1);
@@ -41,7 +48,21 @@ function loop() {
 }
 setInterval(loop, 1000);
 setInterval(() => { if (LOGGED_IN && CUR !== "guest") { fetchGlobalCfg(); claimMarket(); } }, 60000);
-window.addEventListener("beforeunload", () => {
-  if (LOGGED_IN && CUR !== "guest" && CLOUD_ON()) { try { cloudSave(); } catch (e) {} }
+/* ★ 关闭游戏页面：拦截关闭并提醒手动存档；
+   浏览器原生确认框文案由浏览器固定（不可自定义），玩家若选择留下，再弹游戏内提醒弹窗 */
+let leaveTipArmed = false;
+function armLeaveModal() {
+  if (!leaveTipArmed) return;
+  leaveTipArmed = false;
+  if (typeof showLeaveModal === "function") showLeaveModal();
+}
+window.addEventListener("beforeunload", (e) => {
+  if (!LOGGED_IN || !S) return;
+  leaveTipArmed = true;
+  e.preventDefault();
+  e.returnValue = "自动存档每 10 分钟一次，当前进度可能尚未保存，确定离开吗？";
+  setTimeout(armLeaveModal, 300);
+  return e.returnValue;
 });
+window.addEventListener("focus", armLeaveModal);
 

@@ -246,14 +246,14 @@ function eqValStr(e) {
   entries.sort((a, b) => rank(a[0]) - rank(b[0]));
   return entries.map(([k,x])=>{
     /* 数值缩放层：点数 ÷100，百分比数值也 ÷100（用户要求所有数字统一缩小） */
-    if (k==="regen") return `回血+${d1(x)}%/s`;
+    if (k==="regen") return `回血+${dregen(x)}%/s`;
     const s = STA[k];
     if (!s) return `${ST_LABEL[k]||k}+${dnum(x)}`;
     if (k==="shield") return `🔰护盾+${dnum(x)}`;
     if (ST_LABEL[k]) {
       /* 只有百分比属性加 %：生命/防御/闪避/攻击是固定数值，不能写成 +333% */
       if (!ST_PCT[k]) return `${ST_LABEL[k]}+${dnum(x)}`;
-      return k === "critDmg" ? `${ST_LABEL[k]}${dpct(x)}%` : `${ST_LABEL[k]}+${dpct(x)}%`;
+      return k === "critDmg" ? `${ST_LABEL[k]}${dpct(x)}%（×${dcd(x)}）` : `${ST_LABEL[k]}+${dpct(x)}%`;
     }
     if (s.pct) return `${s.n}+${dpct(x)}%`;
     return `${s.n}+${dnum(x)}`;

@@ -10,7 +10,10 @@
    DS(v)      = 内部数值 → 对外显示数值（÷100，保留合理精度）
    dnum(v)    = 内部数值 → 显示字符串（智能单位：万/亿/兆）
    dint(v)    = 内部数值 → 显示整数字符串（四舍五入到整数）
-   dpct(v)    = 内部百分比数值 → 显示百分比数值（÷100）
+   dpct(v)    = 百分比属性 → 真实百分比数值（不缩放：内部 5 即 5%）
+   dcd(v)     = 暴伤数值 → 倍率文本（150 → "1.5"，用于显示「×1.5」）
+   dspd(v)    = 攻速加成 → 出手间隔秒数（1.5 / (1 + aspd/100)，下限 0.10s）
+   dregen(v)  = 回血数值 → 每秒回血百分比（内部单位 0.1%，60 → "6" 即 6%/s）
    ============================================================ */
 const NUM_SCALE = 100;
 
@@ -20,8 +23,31 @@ function DS(v) {
   if (!isFinite(x)) return 0;
   return Math.round(x * 10000) / 10000;
 }
-/* 内部百分比数值 → 对外百分比数值（同样 ÷100，例如 50% → 0.5%） */
-function dpct(v) { return DS(v); }
+/* 百分比属性不做 ÷100：内部值本身就是真实百分比（5 = 5%、150 = 150%）。
+   上一版把百分比也除以 100，导致实际 5% 的暴击显示成 0.05%，现按真实生效值显示。 */
+function dpct(v) {
+  const x = +v || 0;
+  if (!isFinite(x)) return 0;
+  return Math.round(x * 100) / 100;
+}
+/* 暴伤倍率：150 → 1.5（面板显示「150%（×1.5）」） */
+function dcd(v) {
+  const x = (+v || 0) / 100;
+  if (!isFinite(x) || x <= 0) return "0";
+  return (Math.round(x * 100) / 100).toString();
+}
+/* 攻速加成 → 出手间隔（与战斗公式一致：1.5s / (1 + aspd/100)，下限 0.10s） */
+function dspd(v) {
+  const a = +v || 0;
+  const t = 1.5 / (1 + a / 100);
+  return Math.max(0.10, isFinite(t) ? t : 1.5);
+}
+/* 回血：内部单位 0.1%，60 → 6（即 6%/s） */
+function dregen(v) {
+  const x = (+v || 0) / 10;
+  if (!isFinite(x)) return "0";
+  return (Math.round(x * 100) / 100).toString();
+}
 
 /* 带千万亿单位的友好数字（用于大数值点数显示） */
 function dnum(v) {

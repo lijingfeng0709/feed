@@ -76,8 +76,8 @@ function statSheetHTML(i) {
     + `<span>❤生命 <b>${hNum(p.maxHp)}</b></span>`
     + `<span>💨闪避 <b>${hNum(p.eva)}</b></span>`
     + `<span>💥暴击 <b>${dpct(p.crit)}%</b></span>`
-    + `<span>🔥暴伤 <b>${dpct(cdm)}%</b></span>`
-    + `<span>⚡攻速 <b>+${dpct(p.aspd)}%</b></span>`
+    + `<span>🔥暴伤 <b>${dpct(cdm)}%（×${dcd(cdm)}）</b></span>`
+    + `<span>⚡攻速 <b>+${dpct(p.aspd)}%</b>${p.aspd>0?`<span class="info">（间隔${dspd(p.aspd).toFixed(2)}s/次）</span>`:""}</span>`
     + `<span>⏱行动 <b>+${dpct(p.actSpd)}%</b></span>`
     + `</div>`;
   for (const g of STA_GROUP) {
@@ -146,6 +146,7 @@ function renderSpd() {
     +`<span class="info" style="margin-left:8px">当前 <b style="color:#ffd479">${S.speed}×</b>｜难度 <b style="color:#f80">${diff().toFixed(1)}×</b>${S.reb?`｜转生增强 <b style="color:#c5f">×${rebCf().toFixed(2)}</b>`:""}${isAdmin()?' <span class="adminTag">👑管理员</span>':''}｜`
     +(CLOUD_ON()&&CUR!=="guest"?'<span class="cloudOk">☁️ 云同步中</span>':'<span style="color:#889">☁️ 本地模式</span>')
     +`</span><span style="flex:1"></span>`
+    +`<button class="spd" onclick="manualSave()" title="立即手动存档（系统自动存档每10分钟一次）">💾 存档</button>`
     +`<button class="spd" onclick="exportSave()">💾 导出</button>`
     +`<button class="spd" onclick="document.getElementById('saveFile').click()">📂 导入</button>`;
 }

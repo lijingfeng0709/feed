@@ -136,9 +136,11 @@ function statTxt(k, v) {
   if (!v) return "";
   const s = STA[k];
   /* 数值缩放层 */
-  if (k === "regen") return `💗回血+${d1(v)}%/s`;
+  if (k === "regen") return `💗回血+${dregen(v)}%/s`;
   if (!s) return `${k}+${dnum(v)}`;
   if (k === "shield") return `🔰${s.n}+${dnum(v)}`;
-  if (s.pct) return `${s.ic}${s.n}+${dpct(v)}%`;
+  if (s.pct) return k === "critDmg"
+    ? `${s.ic}${s.n}+${dpct(v)}%（×${dcd(v)}）`
+    : `${s.ic}${s.n}+${dpct(v)}%`;
   return `${s.ic}${s.n}+${dnum(v)}`;
 }

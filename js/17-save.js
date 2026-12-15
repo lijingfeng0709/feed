@@ -2,16 +2,37 @@
 /* ============================================================
    ★ 模块 P：存档 / 读档自动净化 / 离线 / 导出导入
    ============================================================ */
+let LAST_SAVE_AT = 0;   /* 最近一次本地存档时间戳（关闭页面提醒弹窗显示用） */
 function saveGame() {
   if (!LOGGED_IN || !S) return;
   S.lastTick = Date.now();
   localStorage.setItem(saveKeyOf(CUR, curSlot), JSON.stringify({S, uid}));
+  LAST_SAVE_AT = Date.now();
   if (CUR !== "guest" && CLOUD_ON()) {
     if (!saveGame._t) saveGame._t = 0;
     const now = Date.now();
     if (now-saveGame._t > 60000) { saveGame._t = now; cloudSave(); }
   }
 }
+/* ★ 手动存档：立即保存本地并强制触发一次云端同步，同时重置自动存档倒计时 */
+function manualSave() {
+  if (!LOGGED_IN || !S) { alert("请先进入游戏再存档"); return false; }
+  const cloud = CUR !== "guest" && CLOUD_ON();
+  saveGame._t = 0;                       /* 跳过 60 秒云端节流，立即上传 */
+  saveGame();
+  if (typeof resetAutoSaveTimer === "function") resetAutoSaveTimer();
+  log(cloud ? "💾 手动存档完成（本地已保存，云端同步中）" : "💾 手动存档完成（本地已保存）");
+  return true;
+}
+/* ★ 关闭页面提醒：浏览器原生确认框拦截关闭；若玩家选择留下，再弹出游戏内提醒弹窗 */
+function showLeaveModal() {
+  const el = $("leaveModal"); if (!el) return;
+  const t = $("leaveLastSave");
+  if (t) t.textContent = LAST_SAVE_AT ? new Date(LAST_SAVE_AT).toLocaleTimeString() : "尚未存档";
+  el.style.display = "flex";
+}
+function closeLeaveModal() { const el = $("leaveModal"); if (el) el.style.display = "none"; }
+function leaveSaveNow() { if (manualSave()) closeLeaveModal(); }
 function sanitizeSave() {
   let bad = [];
   for (const id in S.bag) { if (!IT[id]) { bad.push(id); delete S.bag[id]; } }
@@ -120,6 +141,7 @@ function loadGame() {
     delete S.diff; delete S.monAtkCf; delete S.forgeCf; delete S.cfg;
     migrateHeroes();        /* 英雄/队伍规范化必须在装备迁移之前（副将装备也要补属性） */
     migrateEquips(); checkLanes();
+    LAST_SAVE_AT = (S.lastTick && S.lastTick <= Date.now()) ? S.lastTick : Date.now();
     return true;
   } catch (e) { console.error("读档失败", e); return false; }
 }
