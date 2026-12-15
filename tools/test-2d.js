@@ -6,7 +6,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const ORDER = [
-  "00-runtime.js", "01-cloud.js", "02-admin-cloud.js", "03-auth.js",
+  "00-runtime.js", "00-scale.js", "01-cloud.js", "02-admin-cloud.js", "03-auth.js",
   "04-items.js", "05-definitions.js", "06-config-state.js", "07-utils-bag.js", "07b-team.js",
   "08a-equip-names.js", "08-equipment.js", "09-auto-forge.js", "10-attributes.js",
   "11-queue.js", "12-combat.js", "13-npc-market.js", "14-player-market.js",
@@ -278,10 +278,10 @@ const tp = tabParts("🏆 排行榜");
 ok(tp.ic === "🏆" && tp.tx === "排行榜", "页签拆解 " + JSON.stringify(tp));
 ok(tabParts("战斗").ic === "⚔️", "战斗页签带图标");
 
-/* 17. 数值格式化 */
-ok(bsNum(1234) === "1234", "bsNum 千位 " + bsNum(1234));
-ok(bsNum(23456) === "2.3万", "bsNum 万 " + bsNum(23456));
-ok(bsNum(123456789) === "1.23亿", "bsNum 亿 " + bsNum(123456789));
+/* 17. 数值格式化（v1.26.6 起对外显示 ÷100，走 dnum） */
+ok(bsNum(1234) === "12", "bsNum 缩放显示 " + bsNum(1234));
+ok(bsNum(23456) === "234", "bsNum 缩放显示 " + bsNum(23456));
+ok(bsNum(123456789) === "123.5万", "bsNum 缩放显示 " + bsNum(123456789));
 
 /* 18. 逻辑层钩子确实被调用（不改数值的副作用检查） */
 BS.pend.hDmg = {}; BS.pend.hMiss = {};
