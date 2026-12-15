@@ -162,7 +162,7 @@ function renderTop() {
   const who = CUR==="guest" ? "游客·"+S.name : (MY_PN[curSlot] || CUR);
   $("top").innerHTML = `<div>👤 <b>${who}</b><span style="color:#8af">（槽${curSlot}）</span>${isAdmin()?' <span class="adminTag">👑管理员</span>':""}</div>`
     +`<button class="act sm" style="background:#3a4166" onclick="logout()">退出</button>`
-    +`<div>💰 <b>${dnum(S.gold)}</b></div><div>🔔 <b>${dnum(S.bell)}</b></div><div>🪙 <b>${dnum(S.token)}</b></div>`
+    +`<div>💰 <b>${dnum(S.gold)}</b></div><div>🔔 <b>${Math.floor(S.bell)||0}</b></div><div>🪙 <b>${Math.floor(S.token)||0}</b></div>`
     +`<div>总等级 <b>${totalLv()}</b></div><div>❤️ <b>${hNum(Math.max(0,S.hp|0))}/${hNum(p.maxHp)}</b></div><div>💧 <b>${hNum(S.mp|0)}/${hNum(p.maxMp)}</b></div>`
     +deadTag+endTag+atTag+xpTag+hitTag+cdTag+invTag
     +`<div>🧿 <b>Lv${S.neidan.lv}</b></div><div>🕊️ <b>+${S.wing.stage*5}%</b></div>`
@@ -252,7 +252,7 @@ function bagSearchHTML() {
     const v = S.slotMap[k];
     if (typeof v === "string") {
       if (IT[v] && (IT[v].n.toLowerCase().includes(q) || v.toLowerCase().includes(q))) {
-        rows += `<div class="row srchRow"><span class="name">${IT[v].ic} ${IT[v].n} ×${bagN(v)}</span><span class="info">基准价${dnum(IT[v].val)}｜位于第${(+k.split("_")[0])+1}页</span><button class="act sm" onclick="gotoPage(${+k.split("_")[0]});selSlot='${k}';renderPanel()">跳转</button></div>`;
+        rows += `<div class="row srchRow"><span class="name">${IT[v].ic} ${IT[v].n} ×${bagN(v)}</span><span class="info">基准价${Math.floor(IT[v].val)}｜位于第${(+k.split("_")[0])+1}页</span><button class="act sm" onclick="gotoPage(${+k.split("_")[0]});selSlot='${k}';renderPanel()">跳转</button></div>`;
       }
     } else {
       if (v.n.toLowerCase().includes(q)) {

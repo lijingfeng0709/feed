@@ -210,13 +210,13 @@ function offline() {
 function showOfflineModal(realEl, simEl, rep) {
   const card = (ic, txt) => `<div class="offIt"><span class="ic">${ic}</span><span class="ct">${txt}</span></div>`;
   let g = "";
-  if (rep.gold > 0) g += card("💰", "+"+fmtNum(rep.gold));
-  for (const k in rep.gain) g += card(IT[k]?IT[k].ic:"❓", fmtNum(rep.gain[k]));
+  if (rep.gold > 0) g += card("💰", "+"+fmtNum(rep.gold));   /* 金币是大数，缩放显示 */
+  for (const k in rep.gain) g += card(IT[k]?IT[k].ic:"❓", "×"+Math.floor(rep.gain[k]));   /* 材料是个数，不缩放 */
   if (rep.equips > 0) g += card("🗡️", "装备×"+rep.equips);
   const x = Object.entries(rep.xp).sort((a,b)=>b[1]-a[1])
-    .map(([k,v]) => card(SKM[k]?SKM[k].ic:"❓", fmtNum(v))).join("");
+    .map(([k,v]) => card(SKM[k]?SKM[k].ic:"❓", fmtNum(v))).join("");   /* 经验是大数，缩放显示 */
   let u = "";
-  for (const k in rep.used) u += card(IT[k]?IT[k].ic:"❓", fmtNum(rep.used[k]));
+  for (const k in rep.used) u += card(IT[k]?IT[k].ic:"❓", "×"+Math.floor(rep.used[k]));   /* 材料是个数，不缩放 */
   $("offBody").innerHTML =
     `<div class="offLine">离线时间 <b>${fmtDur(realEl)}</b></div>` +
     `<div class="offLine">进展时间 <b>${fmtDur(simEl)}</b>${rep.lvUps.length ? '<span class="lvTag">升级</span>' : ""}</div>` +

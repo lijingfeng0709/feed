@@ -57,7 +57,7 @@ function mkBuy(id, n) {
   if (S.gold < cost) { alert(`❌ 金币不足！\n\n需要 ${dcomma(cost)}💰，当前仅有 ${dcomma(S.gold)}💰。`); m.sell.unshift({p:Math.floor(cost/got), q:got}); return; }
   S.gold -= cost;
   for (let i = 0; i < got; i++) { if (!addIt(id,1)) { got = i; break; } }
-  log(`🛒 买入 ${IT[id].n}×${got}，花 ${cost}💰`);
+  log(`🛒 买入 ${IT[id].n}×${got}，花 ${dnum(cost)}💰`);
   renderPanel();
 }
 function mkSell(id, n) {
@@ -84,7 +84,7 @@ function mkSell(id, n) {
     }
   }
   take(id, got); S.gold += rev;
-  log(`💰 卖出 ${IT[id].n}×${got}，得 ${rev}💰（已扣税）${fallback ? `｜其中 ${fallback} 个订单不足，按兜底价成交` : ""}`);
+  log(`💰 卖出 ${IT[id].n}×${got}，得 ${dnum(rev)}💰（已扣税）${fallback ? `｜其中 ${fallback} 个订单不足，按兜底价成交` : ""}`);
   renderPanel();
 }
 

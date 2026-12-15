@@ -60,7 +60,7 @@ async function adQueryAcc() {
   const slots = doc.slots || {};
   for (const k in slots) { const s2 = slots[k] ? unwrapSlot(slots[k]) : null; if (s2) { g = Math.max(g, s2.gold||0); b = Math.max(b, s2.bell||0); } }
   const info = $("adAccInfo");
-  if (info) info.innerHTML = `✅ <b style="color:#6f6">${nm}</b>｜💰最高${dnum(g)}｜🔔最高${dnum(b)}`;
+  if (info) info.innerHTML = `✅ <b style="color:#6f6">${nm}</b>｜💰最高${dnum(g)}｜🔔最高${Math.floor(b)||0}`;
   log(`✅ 已查询到账号「${nm}」（充值作用于其当前在线的存档槽，或槽1）`);
   renderPanel();
 }

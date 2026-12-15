@@ -25,7 +25,7 @@ function doTask(i) {
   if (!take(t.id, t.qty)) { log("材料不足"); return; }
   S.gold += t.gold; S.token += t.token;
   if (t.box) addIt("box", 1);
-  log(`📋 任务完成 +${t.gold}💰`);
+  log(`📋 任务完成 +${dnum(t.gold)}💰`);
   S.tasks[i] = genTask();
 }
 function upBadge() {
@@ -48,7 +48,7 @@ function goldToBell(qty) {
   const cost = GOLD_PER_BELL * qty;
   if (S.gold < cost) { log(`🔁 金币不足：兑换 ${qty}🔔 需 ${dcomma(cost)}💰，现有 ${dcomma(S.gold)}💰`); return; }
   S.gold -= cost; S.bell += qty;
-  log(`🔁 金币兑换成功：${dcomma(cost)}💰 → ${qty}🔔（当前牛铃 ${dnum(S.bell)}）`);
+  log(`🔁 金币兑换成功：${dcomma(cost)}💰 → ${qty}🔔（当前牛铃 ${Math.floor(S.bell)||0}）`);
   renderTop(); renderPanel();
 }
 function redeemGold(id, qty) {

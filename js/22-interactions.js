@@ -131,12 +131,12 @@ function sellEq(eqUid) {
   const e = S.slotMap[k];
   if (e.lock) { log(`🔒 ${eqName(e)} 已锁定，请先解锁再出售（右键装备 → 解锁）`); return; }
   const g = sellPriceEq(e);
-  if (e.rare >= 2 && !confirm(`确认出售 ${eqName(e)}（${RARE_NAMES[e.rare]}）？\n将获得 ${g}💰`)) return;
+  if (e.rare >= 2 && !confirm(`确认出售 ${eqName(e)}（${RARE_NAMES[e.rare]}）？\n将获得 ${dnum(g)}💰`)) return;
   if (Array.isArray(e.gems)) e.gems.forEach((g2)=>{ if (g2) addIt(`gem_${g2.t}_${g2.l}`, 1); });
   delete S.slotMap[k];
   if (selSlot === k) selSlot = null;
   S.gold += g;
-  log(`💰 出售 ${eqName(e)}，得 ${g}💰（宝石已返还背包）`); renderPanel();
+  log(`💰 出售 ${eqName(e)}，得 ${dnum(g)}💰（宝石已返还背包）`); renderPanel();
 }
 function salvageEq(eqUid) {
   const k = findEqKey(eqUid); if (!k) return;
@@ -160,27 +160,27 @@ function salvageEq(eqUid) {
   if (addIt(mat, n)) {
     const bonus = Math.floor(sellPriceEq(e)*0.15); S.gold += bonus;
     if (selSlot === k) selSlot = null;
-    log(`⚒️ 分解 ${eqName(e)} → ${IT[mat].ic}${IT[mat].n}×${n}${bonus>0?` ＋${bonus}💰`:""}（宝石已返还）`);
+    log(`⚒️ 分解 ${eqName(e)} → ${IT[mat].ic}${IT[mat].n}×${n}${bonus>0?` ＋${dnum(bonus)}💰`:""}（宝石已返还）`);
   } else { S.slotMap[k] = e; log("🎒 背包已满，无法分解！"); }
   renderPanel();
 }
 function batchSellRare(r) {
   const pv = batchPreview((e)=>e.rare===r);
   if (!pv.cnt) { log("没有符合条件的装备"); return; }
-  if (!confirm(`确认出售全部【${RARE_NAMES[r]}】装备？\n共 ${pv.cnt} 件，合计 ${pv.gold}💰（🔒锁定装备已排除）`)) return;
+  if (!confirm(`确认出售全部【${RARE_NAMES[r]}】装备？\n共 ${pv.cnt} 件，合计 ${dnum(pv.gold)}💰（🔒锁定装备已排除）`)) return;
   let g = 0, n = 0;
   bagEquips().forEach(({key,e})=>{ if (!e.lock && e.rare===r && e.rare<3) { g += sellPriceEq(e); if (Array.isArray(e.gems)) e.gems.forEach((g2)=>{ if (g2) addIt(`gem_${g2.t}_${g2.l}`,1); }); delete S.slotMap[key]; if (selSlot===key) selSlot = null; n++; } });
   S.gold += g;
-  log(`💰 批量出售 ${RARE_NAMES[r]}装备 ×${n}，共得 ${g}💰`); renderPanel();
+  log(`💰 批量出售 ${RARE_NAMES[r]}装备 ×${n}，共得 ${dnum(g)}💰`); renderPanel();
 }
 function batchSellTier(t) {
   const pv = batchPreview((e)=>e.reqLv <= t);
   if (!pv.cnt) { log("没有符合条件的装备"); return; }
-  if (!confirm(`确认出售全部 Lv≤${t} 档装备（传奇以下）？\n共 ${pv.cnt} 件，合计 ${pv.gold}💰（🔒锁定装备已排除）`)) return;
+  if (!confirm(`确认出售全部 Lv≤${t} 档装备（传奇以下）？\n共 ${pv.cnt} 件，合计 ${dnum(pv.gold)}💰（🔒锁定装备已排除）`)) return;
   let g = 0, n = 0;
   bagEquips().forEach(({key,e})=>{ if (!e.lock && e.rare<3 && e.reqLv <= t) { g += sellPriceEq(e); if (Array.isArray(e.gems)) e.gems.forEach((g2)=>{ if (g2) addIt(`gem_${g2.t}_${g2.l}`,1); }); delete S.slotMap[key]; if (selSlot===key) selSlot = null; n++; } });
   S.gold += g;
-  log(`💰 批量出售 Lv≤${t} 装备 ×${n}，共得 ${g}💰`); renderPanel();
+  log(`💰 批量出售 Lv≤${t} 装备 ×${n}，共得 ${dnum(g)}💰`); renderPanel();
 }
 function batchSalvageRare(r) {
   const pv = batchPreview((e)=>e.rare===r);

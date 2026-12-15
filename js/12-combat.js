@@ -186,7 +186,7 @@ function tickCombat(dt) {
       if (h.deadT <= 0) {
         setHeroHp(i, Math.max(1, Math.floor(p.maxHp*0.35)));
         h.ab = 0;
-        log(`✨ ${heroDef(i).n} 重新站起（${Math.floor(p.maxHp*0.35)} HP）`);
+        log(`✨ ${heroDef(i).n} 重新站起（${hNum(Math.floor(p.maxHp*0.35))} HP）`);
         bfx("revive", 0, i);
       }
       continue;

@@ -47,7 +47,7 @@ function lackOf(mats, gold) {
 function addEq(e, skipAuto) {
   const at = S.autoTrash;
   if (!skipAuto && at && at.mode && e.rare <= at.rare && !e.lock) {
-    if (at.mode === 1) { const g = sellPriceEq(e); S.gold += g; log(`⚡ 自动出售 ${e.n}（${RARE_NAMES[e.rare]}）+${g}💰`); return true; }
+    if (at.mode === 1) { const g = sellPriceEq(e); S.gold += g; log(`⚡ 自动出售 ${e.n}（${RARE_NAMES[e.rare]}）+${dnum(g)}💰`); return true; }
     else {
       if (e.rare >= 3) {
         const mats = salvageRareMats(e);
@@ -59,7 +59,7 @@ function addEq(e, skipAuto) {
         const { mat, n } = salvageGain(e);
         if (addIt(mat, n)) {
           const bonus = Math.floor(sellPriceEq(e)*0.15); S.gold += bonus;
-          log(`⚡ 自动分解 ${e.n}（${RARE_NAMES[e.rare]}）→ ${IT[mat].ic}${IT[mat].n}×${n}${bonus>0?` +${bonus}💰`:""}`);
+          log(`⚡ 自动分解 ${e.n}（${RARE_NAMES[e.rare]}）→ ${IT[mat].ic}${IT[mat].n}×${n}${bonus>0?` +${dnum(bonus)}💰`:""}`);
           return true;
         } log(`🎒 背包满，无法自动分解 ${e.n}，改为正常入库`);
       }

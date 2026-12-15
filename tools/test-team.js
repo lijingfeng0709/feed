@@ -59,7 +59,7 @@ vm.createContext(sandbox);
 /* 01-cloud.js 依赖 supabase，测试里只补它导出的三个常量 */
 let code = "const ENDLESS_GOLD_CAP=1000000, FLOOR_LIMIT=600, GOLD_PER_BELL=100000000;\n"
   + "let CUR=\"guest\", curSlot=1, MY_PN={}, SLOT_MAX=3, LOGGED_IN=true;\n"
-  + "function saveGame(){} function renderTop(){} function renderPanel(){} function cloudSave(){} function log2(){};\n";
+  + "function saveGame(){} function renderTop(){} function renderPanel(){} function cloudSave(){} function log2(){} function hNum(v){return dnum(v);};\n";
 for (const f of ORDER) code += "\n/*== " + f + " ==*/\n" + fs.readFileSync(path.join(ROOT, "js", f), "utf8") + "\n";
 code += `
 globalThis.__api = {
