@@ -13,6 +13,9 @@ const GOLD_PER_BELL = 100000000;
 const SLOT_MAX = 3;
 let curSlot = 1;
 let SLOTDOC = null;
+/* ★ 大档内存兜底：localStorage 配额满导致写不进时，把待加载存档暂放内存，
+   loadGame() 优先取它，保证本局仍能用云端权威档进入游戏（见 v1.26.12 修复） */
+let BOOT_SAVE = null;
 const GEM_DROP_CAP = 25;
 let MY_PN = { 1:null, 2:null, 3:null };
 const PN_RE = /^[\u4e00-\u9fa5A-Za-z0-9_]{2,10}$/;
@@ -209,7 +212,7 @@ function tryLbRefresh(force) {
   const key = "mr_lb_t_" + CUR + "_" + curSlot;
   const last = +(localStorage.getItem(key) || 0);
   if (!force && Date.now() - last < LB_REFRESH_MS) return;
-  localStorage.setItem(key, String(Date.now()));
+  trySetItem(key, String(Date.now()));
   try {
     // sb.rpc() 返回惰性 thenable，必须调用 .then() 才会真正发出请求
     sb.rpc("refresh_leaderboard", { p_slot: curSlot }).then(
@@ -274,7 +277,7 @@ async function maybeBackup(id) {
     const last = +(localStorage.getItem(key) || 0);
     const now = Date.now();
     if (last !== 0 && now - last < 6*3600*1000) return;
-    localStorage.setItem(key, String(now));
+    if (!trySetItem(key, String(now))) return;   /* 写不进就不做后续备份，避免异常 */
     const { data } = await sb.from("saves").select("data").eq("id", id).maybeSingle();
     if (!data || !data.data) return;
     const { error } = await sb.from("save_backups").insert({ id: id, name: CUR, data: data.data });
@@ -375,7 +378,7 @@ async function showSlotPicker() {
     try { log("⚠️ 存档选择页异常，已自动进入存档槽1：" + (e.message || e)); } catch (e2) {}
     try { $("slotPick").style.display = "none"; } catch (e2) {}
     curSlot = 1;
-    if (CUR) localStorage.setItem("mr_slot_" + CUR, "1");
+    if (CUR) trySetItem("mr_slot_" + CUR, "1");
     enterGame();
   }
 }
@@ -390,13 +393,14 @@ function chooseSlot(n) {
       if (lraw) { try { const ld = JSON.parse(lraw); useUid = Math.max(1, Math.floor(ld.uid) || 1); } catch (e) {} }
     }
     if (!useUid) useUid = maxEqUid(use) + 1;
-    localStorage.setItem(saveKeyOf(CUR, n), JSON.stringify({ S: use, uid: useUid }));
+    const payload = JSON.stringify({ S: use, uid: useUid });
+    /* ★ 配额安全写入：写不进就放内存兜底，绝不中断进入游戏流程 */
+    if (!safeSetItem(saveKeyOf(CUR, n), payload)) BOOT_SAVE = payload;
   }
   curSlot = n;
-  localStorage.setItem("mr_slot_" + CUR, String(n));
+  trySetItem("mr_slot_" + CUR, String(n));   /* ★ 配额满时不抛错，保证 enterGame 一定执行 */
   $("slotPick").style.display = "none";
   enterGame();
-  fetchMyPnames();
   if (typeof lbFetch === "function") lbFetch(true);   // 切槽后立即按新槽重拉榜单
 }
 async function deleteSlot(n) {

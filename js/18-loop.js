@@ -18,7 +18,7 @@ function simCore(sec) {
   if (mkTimer > 60) { mkTimer = 0; mkDrift(); }
 }
 function loop() {
-  if (!LOGGED_IN || !S) return;
+  if (!LOGGED_IN || !S || SIM_PAUSED) return;
   const now = Date.now();
   let real = (now - (S.lastTick || now)) / 1000;
   if (!isFinite(real) || real < 0) real = 0;   /* 时钟回拨 / lastTick 损坏时不让主循环卡死 */
@@ -47,7 +47,7 @@ function loop() {
   }
 }
 setInterval(loop, 1000);
-setInterval(() => { if (LOGGED_IN && CUR !== "guest") { fetchGlobalCfg(); claimMarket(); } }, 60000);
+setInterval(() => { if (LOGGED_IN && CUR !== "guest" && !SIM_PAUSED) { fetchGlobalCfg(); claimMarket(); } }, 60000);
 /* ★ 关闭游戏页面：拦截关闭并提醒手动存档；
    浏览器原生确认框文案由浏览器固定（不可自定义），玩家若选择留下，再弹游戏内提醒弹窗 */
 let leaveTipArmed = false;

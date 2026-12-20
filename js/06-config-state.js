@@ -3,6 +3,45 @@
    ★ 模块 H：游戏状态 + 全局数值配置
    ============================================================ */
 const PAGE_SIZE = 100, MAX_PAGES = 1000, SPEEDS = [1,3,5,10], DIFF_MIN = 0.3, DIFF_MAX = 5;
+/* ★ 存档安全写入：大存档（>4MB）在 localStorage 接近 5MB 配额时会抛 QuotaExceededError，
+   旧版 chooseSlot/saveGame 未捕获，导致「点▶进入没反应／进不去游戏」。
+   这里统一捕获配额异常，清理可重建的非必要键后重试，始终返回布尔值、绝不抛出。
+   保留正在写入的槽位；只清理：旧格式重复键、其它槽的本地副本（云端有权威档）、配置/榜单缓存。 */
+let __quotaWarned = false;
+function safeSetItem(key, value) {
+  try { localStorage.setItem(key, value); return true; } catch (e) {
+    const quota = /quota|exceed/i.test(String(e && (e.name || e.message) || e));
+    if (!quota) { try { localStorage.setItem(key, value); } catch (e2) {} return false; }
+    /* 1) 清理旧格式重复键：saveKeyOf(u,1)=mr_save_u_s1，旧版可能是 mr_save_u */
+    try {
+      const m = /^mr_save_(.+)_s(\d+)$/.exec(key);
+      if (m && m[2] === "1" && localStorage.getItem("mr_save_" + m[1]) != null) {
+        localStorage.removeItem("mr_save_" + m[1]);
+      }
+    } catch (e2) {}
+    /* 2) 清理其它存档槽的本地副本（当前写入槽保留；云端有权威副本，可随时重取） */
+    try {
+      const mk = /^mr_save_(.+?)_s(\d+)$/.exec(key) || /^mr_save_(.+)$/.exec(key);
+      const u = mk && mk[1];
+      if (u) for (let n = 1; n <= (typeof SLOT_MAX !== "undefined" ? SLOT_MAX : 3); n++) {
+        const k = "mr_save_" + u + "_s" + n;
+        if (k !== key) localStorage.removeItem(k);
+      }
+    } catch (e2) {}
+    /* 3) 清理全局配置缓存与榜单时间戳缓存（均可重建） */
+    try {
+      if (typeof GCFG_KEY !== "undefined") localStorage.removeItem(GCFG_KEY);
+      if (typeof CUR !== "undefined" && CUR) for (let n = 1; n <= 3; n++) localStorage.removeItem("mr_lb_t_" + CUR + "_" + n);
+    } catch (e2) {}
+    /* 4) 再次尝试写入当前槽 */
+    try { localStorage.setItem(key, value); return true; } catch (e3) { /* 仍失败：仅内存运行，等待云同步 */ }
+    if (!__quotaWarned) {
+      __quotaWarned = true;
+      try { if (typeof log === "function") log("⚠️ 本机存储空间已满，存档暂未写入本地；游戏仍可运行，云存档不受影响。请在「账号」页导出备份并清理旧存档。"); } catch (e4) {}
+    }
+    return false;
+  }
+}
 const REB_MAX = 12;   /* 转生次数上限：12 转对应 17 档品质（普通 + 16 次解锁） */
 /* ★ 10×加速解锁价：账号级购买，一次解锁 3 个存档槽通用（转生/清档/删槽均不失效） */
 const SPD10_COST = 500;
@@ -44,9 +83,9 @@ function syncSpd10ToSlots() {
       if (!raw) continue;
       const d = JSON.parse(raw);
       const s = unwrapSlot(d && d.S != null ? d.S : d);
-      if (!s || typeof s !== "object") continue;
+      if (!s || typeof s !== "object" || s.spd10) continue;   /* 已标记则跳过，避免重写 4MB 大档浪费配额 */
       s.spd10 = 1;                       // unwrapSlot 返回原对象引用，保留原有封装结构
-      localStorage.setItem(key, JSON.stringify(d));
+      safeSetItem(key, JSON.stringify(d));
     }
     if (S) S.spd10 = 1;
   } catch (e) {}

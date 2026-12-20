@@ -47,6 +47,7 @@ function makeCtx(opt) {
   // 源码里的函数声明会覆盖上下文同名 stub，eval 之后再重新挂一次探针
   ctx.authMsg = (t, ok) => { ctx.lastMsg = t; ctx.lastOk = ok; };
   ctx.doLogin = (u) => { ctx.loggedIn = u; };
+  try { vm.runInContext("trySetItem = function(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } };", ctx); } catch (e) {}
   return { ctx, store };
 }
 

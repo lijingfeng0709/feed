@@ -285,7 +285,10 @@ function addHeroXp(i, amt) {
   h.xp = (h.xp || 0) + amt;
   let ups = 0;
   while (h.lv < cap && h.xp >= heroXpNeed(h.lv)) { h.xp -= heroXpNeed(h.lv); h.lv++; ups++; }
-  if (ups && i !== 0) log(`🎖️ ${HERO_DEF[h.cls].ic}${HERO_DEF[h.cls].n} 升到 Lv${h.lv}！`);
+  if (ups) {
+    __pCacheReset();   /* 英雄等级变化 → 清空离线面板缓存 */
+    if (i !== 0) log(`🎖️ ${HERO_DEF[h.cls].ic}${HERO_DEF[h.cls].n} 升到 Lv${h.lv}！`);
+  }
 }
 /* 上阵英雄（第 1 位为前排） */
 function activeTeam() {

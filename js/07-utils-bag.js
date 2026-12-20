@@ -2,6 +2,10 @@
 /* ============================================================
    ★ 模块 I：工具函数 & 背包
    ============================================================ */
+/* 离线结算状态：屏蔽日志刷屏 / 暂停主循环 / 开启 P() 面板缓存（仅离线模拟期间） */
+let OFFLINE_SIM = false, SIM_PAUSED = false;
+let __pCacheOn = false, __pCache = {};
+function __pCacheReset() { __pCache = {}; }
 const $ = (i) => document.getElementById(i);
 const lv = (id) => S.skills[id].lv;
 const totalLv = () => SK.reduce((a,s)=>a+lv(s.id),0);
@@ -9,17 +13,38 @@ const effCap = () => cfg("skillCap") + (S ? (S.reb||0) : 0) * 60;
 function maxRare() { return Math.min(RARE_NAMES.length-1, 4 + (S ? (S.reb||0) : 0)); }
 function maxCombatLv() { let m = 0; for (const k of COMBAT_SK) m = Math.max(m, lv(k)); return m; }
 function log(m) {
+  if (OFFLINE_SIM) return;   /* 离线结算期间不刷屏幕日志，收益统一在结算弹窗展示 */
   const e = $("log"); if (!e) return;
   e.innerHTML = `<div>[${new Date().toLocaleTimeString()}] ${m}</div>` + e.innerHTML;
   if (e.children.length > 80) e.lastChild.remove();
 }
 const bagN = (id) => S.bag[id] || 0;
 function slotOf(id) { for (const k in S.slotMap) if (S.slotMap[k] === id) return k; return null; }
-function findFreeSlot() { for (let p = 0; p < MAX_PAGES; p++) for (let c = 0; c < PAGE_SIZE; c++) { const k = p+"_"+c; if (!S.slotMap[k]) return k; } return null; }
+/* 背包空位查找：用 WeakMap 记录当前游标，避免物品多时每次从 0_0 重扫全表 */
+const _freeCur = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+function findFreeSlot() {
+  const sm = S.slotMap || (S.slotMap = {});
+  const total = MAX_PAGES * PAGE_SIZE;
+  let cur = 0;
+  if (_freeCur) { const c = _freeCur.get(sm); if (c != null) cur = c; }
+  for (let i = cur; i < total; i++) {
+    const k = (i / PAGE_SIZE | 0) + "_" + (i % PAGE_SIZE);
+    if (!sm[k]) { if (_freeCur) _freeCur.set(sm, i); return k; }
+  }
+  /* 游标之后无空位（曾有删除留下空洞）：回头扫描补齐，避免“明明有空位却放不进” */
+  for (let i = 0; i < cur; i++) {
+    const k = (i / PAGE_SIZE | 0) + "_" + (i % PAGE_SIZE);
+    if (!sm[k]) { if (_freeCur) _freeCur.set(sm, i); return k; }
+  }
+  return null;
+}
 function usedSlots() { return Object.keys(S.slotMap).length; }
 function migrateBag() { if (!S.slotMap) S.slotMap = {}; for (const id in S.bag) { if (!slotOf(id)) { const k = findFreeSlot(); if (k) S.slotMap[k] = id; } } }
 function addIt(id, n) {
-  S.bag[id] = (S.bag[id]||0)+n;
+  const had = S.bag[id] || 0;
+  S.bag[id] = had + n;
+  /* 已有该物品（读档净化/取用逻辑保证此时槽位映射存在）→ 直接累加，免去每次全背包扫描 */
+  if (had > 0) return true;
   if (!slotOf(id)) {
     const k = findFreeSlot();
     if (!k) { S.bag[id] -= n; if (S.bag[id] <= 0) delete S.bag[id]; log(`🎒 背包已满，${IT[id].n} 无法拾取！`); return false; }
@@ -124,7 +149,9 @@ function addXp(id, amt) {
   const real = amt*(1+spBonus()+houseBonus(id))*xb;
   if (XP_GAIN) XP_GAIN[id] = (XP_GAIN[id]||0)+real;
   s.xp += real;
-  while (s.xp >= xpNeed(s.lv) && s.lv < cap) { s.xp -= xpNeed(s.lv); s.lv++; checkLanes(); log(`⭐ [${SKM[id].n}] 升到 ${s.lv} 级！`); if (s.lv >= 100) log(`🔥 ${SKM[id].n} 已达100级，可执行转生！`); }
+  let __lvUp = false;
+  while (s.xp >= xpNeed(s.lv) && s.lv < cap) { s.xp -= xpNeed(s.lv); s.lv++; __lvUp = true; checkLanes(); log(`⭐ [${SKM[id].n}] 升到 ${s.lv} 级！`); if (s.lv >= 100) log(`🔥 ${SKM[id].n} 已达100级，可执行转生！`); }
+  if (__lvUp) __pCacheReset();   /* 等级变化 → 清空离线面板缓存 */
   /* 主将（剑士）等级跟随最高技能等级，技能一升这里立刻同步 */
   if (typeof syncMainHeroLv === "function") syncMainHeroLv();
 }

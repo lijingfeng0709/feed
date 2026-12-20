@@ -8,6 +8,8 @@
    ============================================================ */
 function P(i) {
   i = (i | 0) || 0;
+  /* 离线结算时装备/队伍/内丹/翅膀不变，只有升级会触发清缓存，可安全复用面板 */
+  if (__pCacheOn && __pCache[i]) return __pCache[i];
   const eq = (typeof heroEq === "function") ? heroEq(i) : S.eq;
 
   /* 1. 装备词条累加 */
@@ -104,6 +106,7 @@ function P(i) {
       out.elemId = best;
     } else out.elemId = -1;
   }
+  if (__pCacheOn) __pCache[i] = out;
   return out;
 }
 /* 元素增伤：全元素词条通用叠加；与怪物同元素时额外放大该元素并给固定加成 */

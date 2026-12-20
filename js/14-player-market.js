@@ -37,7 +37,8 @@ async function syncFromCloud() {
         const rawSlot = res.data.slots ? res.data.slots[curSlot] : (curSlot === 1 ? res.data.S : null);
         if (rawSlot && typeof rawSlot === "object" && rawSlot.uid != null && isFinite(rawSlot.uid)) cu = Math.max(1, Math.floor(rawSlot.uid));
         if (!cu) cu = maxEqUid(sd) + 1;
-        localStorage.setItem(saveKeyOf(CUR, curSlot), JSON.stringify({ S: sd, uid: cu }));
+        const payload = JSON.stringify({ S: sd, uid: cu });
+        if (!safeSetItem(saveKeyOf(CUR, curSlot), payload)) BOOT_SAVE = payload;
         if (loadGame()) { render(); log("🔄 已从云端同步最新存档（玩家市场交易生效）"); }
       }
     }

@@ -63,6 +63,10 @@ const prelude = `
 var LOGGED_IN = true, CUR = "guest", curSlot = 1, uid = 1;
 var S = { lastTick: Date.now(), teaMin: 0, xpMin: 0, buffHitMin: 0, buffCdMin: 0, buffInvMin: 0, speed: 1 };
 var IS_MOBILE = false;
+var SIM_PAUSED = false, OFFLINE_SIM = false, __pCacheOn = false;
+var BOOT_SAVE = null;
+function safeSetItem(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function __pCacheReset() { }
 function saveKeyOf(u, s) { return "mr_save_" + u + "_" + s; }
 function CLOUD_ON() { return false; }
 function cloudSave() { }
@@ -170,7 +174,7 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(/function showLeaveModal\(\)/.test(saveSrc) && /function leaveSaveNow\(\)/.test(saveSrc), V + " 源码：离开提醒弹窗函数已实现");
   ok(/onclick="manualSave\(\)"/.test(uiSrc), V + " 源码：顶栏含「💾 存档」按钮");
   ok(/id="leaveModal"/.test(html) && /id="leaveLastSave"/.test(html), V + " HTML：含离开提醒弹窗");
-  ok(!/\?v=132/.test(html) && /\?v=133/.test(html), V + " HTML：脚本缓存版本已升至 v133");
+  ok(!/\?v=133/.test(html) && /\?v=136/.test(html), V + " HTML：脚本缓存版本已升至 v136");
 }
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);

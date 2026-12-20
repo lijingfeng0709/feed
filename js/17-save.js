@@ -4,9 +4,11 @@
    ============================================================ */
 let LAST_SAVE_AT = 0;   /* 最近一次本地存档时间戳（关闭页面提醒弹窗显示用） */
 function saveGame() {
-  if (!LOGGED_IN || !S) return;
+  if (!LOGGED_IN || !S || SIM_PAUSED) return;   /* 离线结算进行中不写入半成品状态 */
   S.lastTick = Date.now();
-  localStorage.setItem(saveKeyOf(CUR, curSlot), JSON.stringify({S, uid}));
+  /* ★ 配额安全写入：本地写不进也继续走云同步，绝不抛错中断自动存档/主循环 */
+  const payload = JSON.stringify({S, uid});
+  if (!safeSetItem(saveKeyOf(CUR, curSlot), payload)) BOOT_SAVE = payload;
   LAST_SAVE_AT = Date.now();
   if (CUR !== "guest" && CLOUD_ON()) {
     if (!saveGame._t) saveGame._t = 0;
@@ -53,8 +55,13 @@ function sanitizeSave() {
 }
 function loadGame() {
   migrateSpd10Account();   // 旧版槽级解锁 → 账号级（扫描本地 3 槽 + 云端快照）
-  let r = localStorage.getItem(saveKeyOf(CUR, curSlot));
-  if (!r && curSlot === 1) r = localStorage.getItem(saveKeyOf(CUR));
+  /* ★ 内存兜底优先：本地配额满时 chooseSlot/saveGame 会把待加载档放这里 */
+  let r = (typeof BOOT_SAVE !== "undefined" && BOOT_SAVE) ? BOOT_SAVE : null;
+  if (r) BOOT_SAVE = null;   /* 一次性消费，之后按正常存档流程走 */
+  else {
+    r = localStorage.getItem(saveKeyOf(CUR, curSlot));
+    if (!r && curSlot === 1) r = localStorage.getItem(saveKeyOf(CUR));
+  }
   if (!r) return false;
   try {
     const d = JSON.parse(r);
@@ -182,7 +189,7 @@ function exportSave() {
             localStorage.setItem(ACC_KEY, JSON.stringify(cur));
           } catch (_) {}
         }
-        localStorage.setItem(saveKeyOf(target, slot), d.save);
+        safeSetItem(saveKeyOf(target, slot), d.save);
         localStorage.setItem("mr_slot_" + target, String(slot));
         localStorage.setItem(SES_KEY, target);
         alert("✅ 存档导入成功（存档槽" + slot + "）！页面即将刷新…");
@@ -202,7 +209,27 @@ function fmtDur(sec) {
 function fmtNum(n) {
   return dnum(n);   /* 数值缩放层 */
 }
-function offline() {
+const __offNow = () => (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+/* 离线结算进度弹窗（复用 #offModal，结算期间隐藏关闭按钮） */
+function showOfflineProgress(realEl, frac) {
+  const pct = Math.max(0, Math.min(100, Math.floor(frac * 100)));
+  const body = $("offBody");
+  if (body) body.innerHTML =
+    `<div class="offLine">离线时间 <b>${fmtDur(realEl)}</b></div>` +
+    `<div class="offLine">⏳ 正在结算离线收益… <b>${pct}%</b></div>` +
+    `<div style="height:9px;background:#0b0e18;border-radius:6px;overflow:hidden;margin:10px 0">` +
+      `<div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#3fd97a,#8bffb0);transition:width .12s"></div></div>` +
+    `<div class="hint" style="text-align:center">离线时间较长时结算需要几秒，请稍候…</div>`;
+  const md = $("offModal");
+  if (md) {
+    const h3 = md.querySelector ? md.querySelector("h3") : null;
+    if (h3) h3.textContent = "🌙 离线收益结算中";
+    md.style.display = "flex";
+  }
+  const btn = $("offClose"); if (btn) btn.style.display = "none";
+}
+/* 离线收益结算：分片异步执行，每约 40ms 让出主线程刷新进度，不冻结页面/不触发无响应 */
+async function offline() {
   if (!S) return;
   const realEl = Math.max(0, (Date.now()-S.lastTick)/1000);
   const el = Math.min(realEl, offCap());
@@ -212,8 +239,35 @@ function offline() {
   const eqBefore = bagEquips().length;
   const lvBefore = {}; SK.forEach((s)=>{ lvBefore[s.id] = S.skills[s.id].lv; });
   XP_GAIN = {};
+  OFFLINE_SIM = true;        /* 截图/日志不刷屏 */
+  SIM_PAUSED = true;         /* 暂停主循环与自动存档，避免与离线模拟并发 */
+  __pCacheOn = true;         /* P() 面板缓存：离线期间只有升级会变属性 */
+  __pCacheReset();
   let left = el, it = 0;
-  while (left > 0 && it < 30000) { const dt = Math.min(2,left); simCore(dt); left -= dt; it++; }
+  const totalSteps = Math.max(1, Math.min(30000, Math.ceil(el / 2)));
+  showOfflineProgress(realEl, 0);
+  let ts = __offNow();
+  try {
+    while (left > 0 && it < 30000) {
+      const dt = Math.min(2, left);
+      simCore(dt);
+      left -= dt; it++;
+      if ((it & 15) === 0) {
+        const tn = __offNow();
+        if (tn - ts >= 40) {
+          showOfflineProgress(realEl, it / totalSteps);
+          await new Promise((r) => setTimeout(r, 0));
+          ts = __offNow();
+        }
+      }
+    }
+  } finally {
+    OFFLINE_SIM = false;
+    SIM_PAUSED = false;
+    __pCacheOn = false;
+    __pCacheReset();
+  }
+  const xpGain = Object.assign({}, XP_GAIN || {});
   XP_GAIN = null;
   const gain = {}, used = {};
   for (const k in S.bag) { const d = S.bag[k]-(bagBefore[k]||0); if (d > 0) gain[k] = d; }
@@ -222,7 +276,7 @@ function offline() {
     gold: S.gold-goldBefore,
     equips: Math.max(0, bagEquips().length-eqBefore),
     gain, used,
-    xp: Object.assign({}, XP_GAIN),
+    xp: xpGain,
     lvUps: []
   };
   SK.forEach((s)=>{ if (S.skills[s.id].lv > lvBefore[s.id]) rep.lvUps.push({ic:SKM[s.id].ic, n:SKM[s.id].n, lv:S.skills[s.id].lv}); });
@@ -230,6 +284,12 @@ function offline() {
   log(`🌙 离线 ${fmtDur(realEl)}，结算 ${fmtDur(el)}（收益见弹窗）`);
 }
 function showOfflineModal(realEl, simEl, rep) {
+  const md = $("offModal");
+  if (md) {
+    const h3 = md.querySelector ? md.querySelector("h3") : null;
+    if (h3) h3.textContent = "欢迎回来！";
+  }
+  const btn = $("offClose"); if (btn) btn.style.display = "";
   const card = (ic, txt) => `<div class="offIt"><span class="ic">${ic}</span><span class="ct">${txt}</span></div>`;
   let g = "";
   if (rep.gold > 0) g += card("💰", "+"+fmtNum(rep.gold));   /* 金币是大数，缩放显示 */
@@ -249,4 +309,3 @@ function showOfflineModal(realEl, simEl, rep) {
   $("offModal").style.display = "flex";
 }
 function closeOff() { $("offModal").style.display = "none"; }
-

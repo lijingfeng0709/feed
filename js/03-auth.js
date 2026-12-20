@@ -31,7 +31,7 @@ const isAdmin = () => IS_ADMIN;
 
 function hashPw(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return "h" + h.toString(36) + s.length; }
 function accs() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || "{}"); } catch (e) { return {}; } }
-function saveAccs(a) { localStorage.setItem(ACC_KEY, JSON.stringify(a)); }
+function saveAccs(a) { trySetItem(ACC_KEY, JSON.stringify(a)); }
 function saveKeyOf(u, s) {
   const base = u === "guest" ? "mr_save_guest" : "mr_save_" + u;
   return s ? base + "_s" + s : base;
@@ -176,9 +176,10 @@ async function authGo() {
       if (owner && owner !== u) {
         log("⚠️ 游客进度已由账号「" + owner + "」继承，本次不再重复继承（避免同一进度复制到多个账号刷榜）");
       } else if (!localStorage.getItem(saveKeyOf(u, 1))) {
-        localStorage.setItem(saveKeyOf(u, 1), guestRaw);
-        localStorage.setItem(GUEST_MIG_KEY, u);
-        log("✅ 游客进度已继承到账号「" + u + "」存档槽1（同一份游客进度仅可继承一次）");
+        if (trySetItem(saveKeyOf(u, 1), guestRaw)) {
+          trySetItem(GUEST_MIG_KEY, u);
+          log("✅ 游客进度已继承到账号「" + u + "」存档槽1（同一份游客进度仅可继承一次）");
+        }
       }
     }
     A[u] = { ph: hashPw(p), created: Date.now() };
@@ -199,7 +200,7 @@ function doLogin(u) {
   CUR = u; LOGGED_IN = true;
   IS_ADMIN = false;
   curSlot = +(localStorage.getItem("mr_slot_" + u) || 1);
-  localStorage.setItem(SES_KEY, u);
+  trySetItem(SES_KEY, u);   /* ★ 配额满时不抛错，保证登录流程不中断 */
   if (typeof crypto !== "undefined" && crypto.subtle) {
     hashStr(String(u).trim().toLowerCase()).then((h) => {
       if (h === ADMIN_HASH) {
@@ -240,9 +241,18 @@ function enterGame() {
   } else { log(`欢迎回来，${CUR === "guest" ? "游客" : CUR}！（存档槽 ${curSlot}）`); }
   log(IS_MOBILE ? "📱 已识别为手机端，使用手机布局" : "🖥️ 已识别为电脑端，使用桌面布局");
   if (!Object.keys(MK).length) mkSeed();
-  offline(); hideAuth(); renderSpd(); render();
-  fetchGlobalCfg().then(() => { if (LOGGED_IN) { S.monHp = curMon().hp; renderSpd(); render(); } });
-  claimMarket();
-  fetchMyPnames();
+  hideAuth(); renderSpd(); render();
+  /* ★ 离线收益改为异步分片结算：先立即显示游戏界面与进度，不冻结页面 */
+  Promise.resolve(offline()).then(() => {
+    if (!LOGGED_IN || !S) return;
+    try { saveGame(); } catch (e) {}   /* 离线收益结算完立即落盘，避免关闭页面丢失 */
+    renderSpd(); render();
+    fetchGlobalCfg().then(() => { if (LOGGED_IN && S) { S.monHp = curMon().hp; renderSpd(); render(); } });
+    claimMarket();
+    fetchMyPnames();
+  }).catch((e) => {
+    console.error("离线结算异常", e);
+    if (LOGGED_IN && S) { renderSpd(); render(); }
+  });
 }
 
