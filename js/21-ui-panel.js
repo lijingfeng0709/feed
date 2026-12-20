@@ -375,12 +375,13 @@ function renderPanel() {
     h += `<div class="row"><span class="name">当前：${S.reb}转｜${S.sp}技能点</span><span class="info">${canRebirth()?"✅ 可转生":"❌ 需任一技能100级"}｜技能上限 <b style="color:#fa0">${effCap()}</b>（每转+60）｜品质解锁 <b style="color:#fa0">${RARE_NAMES[maxRare()]}</b>（每转+1档）｜<b style="color:#c5f">怪物属性 ×${rebCf().toFixed(2)}</b>${S.reb<REB_MAX?`→转后×${Math.pow(1+cfg("rebMonCf"), S.reb+1).toFixed(2)}`:`（已达 ${REB_MAX} 转上限）`}</span></div>`;
     h += `<div class="row"><span class="name" style="color:#ffd479">🏆 转生 / 每日冲榜都会结算入榜：待结算 +${Math.max(0,(S.lifeBest||0)-(S.lbSnapFloor||0))}层 / +${Math.max(0,totalLv()-(S.lbSnapLv||0))}级 → 终身累计 🌌${lbTotalFloor().toLocaleString()}层 / ⭐${lbTotalLv().toLocaleString()}级</span></div>`;
     h += `<div class="row"><span class="name" style="color:#5c5">🧿 内丹 Lv.${S.neidan.lv}（+${(S.neidan.lv*0.5).toFixed(1)}%）与 🕊️ ${S.wing.stage?WING_NAMES[S.wing.stage-1]:"未觉醒"}（+${S.wing.stage*5}%）将完整保留${spd10Unlocked()?'｜⏩ 10×加速解锁保留':""}</span></div>`;
-    const canCarry = (S.lifeBest||0) > 1 && (S.bell||0) >= FLOOR_CARRY_COST;
-    h += `<div class="row" style="justify-content:center;padding:8px;flex-direction:column;gap:6px;background:#1c2036;border:1px solid ${carryFloorOn?"#5c5":"#445"}">`
+    const jumpMin = (S.reb||0)+1;
+    h += `<div class="row" style="justify-content:center;padding:8px;flex-direction:column;gap:6px;background:#1c2036;border:1px solid #a6f5">`
       +`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center">`
-      +`<button class="act sm" style="background:${carryFloorOn?"#2a5":"#555"}" onclick="toggleCarryFloor()">${carryFloorOn?"✅ 层数传输：开":"🔕 层数传输：关"}</button>`
-      +`<span class="info">花 <b style="color:#ffd479">${FLOOR_CARRY_COST}🔔</b>，把当世最高层 <b style="color:#ffd479">${S.lifeBest||0}</b> 层带到下一世作为无尽起始层${carryFloorOn?(canCarry?"（条件满足✅）":"（<b style='color:#f66'>层数需>1且牛铃≥"+FLOOR_CARRY_COST+"</b>）"):""}</span></div>`
-      +`<span class="info" style="font-size:11px">当前牛铃 ${Math.floor(S.bell)||0}🔔｜该层已在上一世结算入榜，传输不会重复计分；转生后需重新通关十境界第10层解锁无尽</span></div>`;
+      +`<span class="name" style="color:#c5f">⚡ 转生传输</span>`
+      +`<span class="info">目标转生次数</span><input id="rbJumpTarget" type="number" min="${jumpMin}" max="${REB_MAX}" value="${Math.min(REB_MAX,jumpMin)}" style="width:64px">`
+      +`<button class="act sm" style="background:#a6f" onclick="askRebirthJump()">⚡ 传输（${RB_JUMP_COST}🔔）</button></div>`
+      +`<span class="info" style="font-size:11px">花 <b style="color:#ffd479">${RB_JUMP_COST}🔔</b> 直接跳到指定转生次数（需大于当前 ${S.reb} 转、≤${REB_MAX} 转）｜<b style="color:#5c5">与普通转生不同：身上装备（主将+副将）全部保留</b>｜技能/房屋/楼层/怪物解锁重置，当世层数与等级结算入榜｜当前牛铃 ${Math.floor(S.bell)||0}🔔</span></div>`;
     h += `<div class="row" style="justify-content:center;padding:12px;flex-direction:column;gap:8px">`
       +`<button class="act rebBtn" style="background:${armed?"#e55":"#2a5"}" ${canRebirth()&&S.reb<REB_MAX?"":"disabled"} onclick="askRebirth()">${armed?"⚠️ 确认转生（5秒内再点一次）":"🌀 转生"}</button>`
       +`<span class="info">${armed?'<b style="color:#f80">再次点击红色按钮执行转生</b>':"点击后需5秒内二次确认，防误触（手机通用）"}</span></div>`;

@@ -114,14 +114,6 @@ function settleLife() {
 const lbTotalFloor = () => (S.cumFloor||0) + Math.max(0, (S.lifeBest||0) - (S.lbSnapFloor||0));
 const lbTotalLv = () => (S.cumLv||0) + Math.max(0, totalLv() - (S.lbSnapLv||0));
 function canRebirth() { return SK.some((s)=>lv(s.id) >= 100); }
-/* ★ 层数传输：转生时花 100 牛铃把当世到达的最高层带到下一世作为起始层（默认关闭，UI 开关） */
-const FLOOR_CARRY_COST = 100;
-let carryFloorOn = false;
-function toggleCarryFloor() {
-  carryFloorOn = !carryFloorOn;
-  log(carryFloorOn ? `🔔 已开启层数传输：本次转生将消耗 ${FLOOR_CARRY_COST}🔔，把当世最高层带到下一世（不足 ${FLOOR_CARRY_COST}🔔 则不传输）` : "🔕 已关闭层数传输：转生后从无尽第 1 层重爬");
-  renderPanel();
-}
 let rebirthArm = 0;
 function askRebirth() {
   if (!canRebirth() || S.reb >= REB_MAX) return;
@@ -132,8 +124,7 @@ function askRebirth() {
     return;
   }
   rebirthArm = Date.now();
-  const carryTip = carryFloorOn ? `｜将消耗 ${FLOOR_CARRY_COST}🔔 传输层数` : "";
-  log("🌀 5秒内再次点击红色「确认转生」按钮执行！注意：怪物击杀解锁会全部重置，且转生后怪物属性增强！" + carryTip);
+  log("🌀 5秒内再次点击红色「确认转生」按钮执行！注意：技能/装备/房屋/怪物解锁会全部重置，且转生后怪物属性增强！");
   renderPanel();
   setTimeout(() => {
     if (rebirthArm && Date.now() - rebirthArm >= 4900) { rebirthArm = 0; renderPanel(); }
@@ -141,9 +132,6 @@ function askRebirth() {
 }
 async function rebirth() {
   if (!canRebirth() || S.reb >= REB_MAX) return;
-  /* ★ 层数传输：本期达到的最高层（settleLife 前取，避免结算后 lifeBest 未变仍可用） */
-  const carryLv = Math.max(0, S.lifeBest | 0);
-  const wantCarry = carryFloorOn && carryLv > 1 && (S.bell || 0) >= FLOOR_CARRY_COST;
   const keepOpen = S.lanes.map((l)=>l.open);
   const keepTrash = Object.assign({}, S.autoTrash);
   const keepAutoNext = S.autoNext;
@@ -153,14 +141,6 @@ async function rebirth() {
   const keepSpd10 = spd10Unlocked() ? 1 : (S.spd10 || 0);
   const settled = settleLife();     /* 先结算当世成绩；幂等，冲榜已结算过的部分不会重复累加 */
   const addFloor = settled.df, addLv = settled.dl;
-  /* ★ 层数传输：扣牛铃，把当世最高层带到下一世作为起始层。
-     settleLife 已把 lifeBest 结算进 cumFloor 且 lbSnapFloor=lifeBest；
-     新世把 floor/bestFloor/lifeBest/lbSnapFloor 都设为该层，既解锁到该层又不会重复计分。 */
-  let carried = 0;
-  if (wantCarry) {
-    S.bell -= FLOOR_CARRY_COST;
-    carried = carryLv;
-  }
   S.sp = 20+S.reb*20;
   S.reb++;
   S.name = keepName;
@@ -178,12 +158,12 @@ async function rebirth() {
   S.hp = 60;
   S.deadUntil = 0;
   S.endless = false;
-  S.floor = carried > 0 ? carried : 1;
-  S.bestFloor = carried;        /* 无传输则 0（从最底层重新解锁）；传输则解锁到 carry 层 */
-  S.lbSnapFloor = carried;      /* 传输的层数已在上一世结算进 cumFloor，快照设为它避免重复计分 */
+  S.floor = 1;              /* 新世从无尽第 1 层重新往上打 */
+  S.bestFloor = 0;
+  S.lbSnapFloor = 0;
   S.lbSnapLv = 0;
   S.floorKills = {};
-  S.lifeBest = carried;         /* 新世起始层计入当世最高层，继续往上爬才会产生新结算增量 */
+  S.lifeBest = 0;
   S.monI = 0;
   S.monLv = 1;
   S.kills = {};
@@ -193,10 +173,94 @@ async function rebirth() {
   if (typeof resetHeroesForRebirth === "function") resetHeroesForRebirth();
   const cf = rebCf();
   log(`🌀 第 ${S.reb} 次转生完成！保留 ${S.sp} 技能点｜怪物属性增强至 ×${cf.toFixed(2)}｜技能等级上限 → ${effCap()}（每转+60）｜品质解锁 → ${RARE_NAMES[maxRare()]}（每转+1档）｜🧿内丹 Lv${S.neidan.lv} 与 🕊️${S.wing.stage?WING_NAMES[S.wing.stage-1]:"未觉醒翅膀"} 完整保留`);
-  if (carried > 0) log(`🌌 层数传输成功：消耗 ${FLOOR_CARRY_COST}🔔，下一世无尽从第 ${carried} 层起步（需先通关十境界第10层重新解锁无尽；该层已结算过，不会重复计入排行榜）`);
-  else if (carryFloorOn) log(`🔕 层数传输未生效：需当世最高层 >1 且牛铃 ≥ ${FLOOR_CARRY_COST}🔔（本次最高层 ${carryLv}、牛铃 ${Math.floor(S.bell)||0}）`);
   log(`🏆 转生累计：🌌终身 ${S.cumFloor.toLocaleString()} 层（本次+${addFloor}）｜⭐终身 ${S.cumLv.toLocaleString()} 级（本次+${addLv}）——已同步排行榜`);
-  carryFloorOn = false;   /* 传输开关一次性，转生后复位，避免下次误扣牛铃 */
+  saveGame();
+  try { await cloudSave(); } catch (e) {}
+  tryLbRefresh(true);
+}
+
+/* ★ 转生传输：花固定 100 牛铃，直接跳到指定转生次数。
+   与普通转生的唯一区别：完全重置进度，但主将/副将身上已穿戴装备全部保留。 */
+const RB_JUMP_COST = 100;
+function askRebirthJump() {
+  const el = (typeof $ === "function") ? $("rbJumpTarget") : null;
+  const target = Math.floor(+(el && el.value || 0));
+  if (!target || target <= (S.reb||0)) { log(`⚠️ 目标转生次数需大于当前 ${S.reb||0} 转`); return; }
+  if (target > REB_MAX) { log(`⚠️ 目标转生次数不能超过 ${REB_MAX} 转`); return; }
+  if ((S.bell||0) < RB_JUMP_COST) { log(`⚠️ 牛铃不足：转生传输需 ${RB_JUMP_COST}🔔（现有 ${Math.floor(S.bell)||0}）`); return; }
+  const oldReb = S.reb||0;
+  if (!confirm(`⚠️ 确认花 ${RB_JUMP_COST}🔔 从 ${oldReb} 转直接传输到 ${target} 转？\n\n`
+    + `· 技能/房屋/楼层/怪物解锁全部重置，怪物属性增强至 ×${Math.pow(1+cfg("rebMonCf"), target).toFixed(2)}\n`
+    + `· 与普通转生不同：主将与副将身上已穿戴的装备全部保留\n`
+    + `· 技能点重置为 ${20+target*20}，品质解锁上限变为【${RARE_NAMES[Math.min(RARE_NAMES.length-1,4+target)]}】\n`
+    + `· 🧿内丹 / 🕊️翅膀 / ⏩10×加速解锁完整保留；当世层数与等级结算入榜`)) return;
+  rebirthJump(target);
+}
+async function rebirthJump(target) {
+  target = Math.floor(+target);
+  const oldReb = S.reb||0;
+  if (!target || target <= oldReb || target > REB_MAX) return;
+  if ((S.bell||0) < RB_JUMP_COST) return;
+  /* ★ 保留装备：主将 S.eq + 副将 h.eq 原样保留（这是与普通转生的唯一区别） */
+  const keepMainEq = JSON.parse(JSON.stringify(S.eq || {}));
+  const keepHeroEq = (S.heroes||[]).map((h)=> h && h.eq ? JSON.parse(JSON.stringify(h.eq)) : null);
+  const keepOpen = S.lanes.map((l)=>l.open);
+  const keepTrash = Object.assign({}, S.autoTrash);
+  const keepAutoNext = S.autoNext;
+  const keepPots = JSON.parse(JSON.stringify(S.pots));
+  const keepNd = S.neidan, keepWing = S.wing;
+  const keepName = S.name;
+  const keepSpd10 = spd10Unlocked() ? 1 : (S.spd10 || 0);
+  const settled = settleLife();     /* 当世成绩结算入榜，只结算一次，跳过的转生不重复累计 */
+  const addFloor = settled.df, addLv = settled.dl;
+  S.bell -= RB_JUMP_COST;
+  S.reb = target;
+  S.sp = 20 + target*20;
+  S.name = keepName;
+  S.skills = defSkills();
+  for (const k in S.slotMap) { if (typeof S.slotMap[k] === "object") delete S.slotMap[k]; }
+  S.eq = keepMainEq;                /* ★ 主将装备保留 */
+  S.lanes = defLanes();
+  S.lanes.forEach((l,i)=>{ l.open = keepOpen[i]||0; });
+  S.autoTrash = keepTrash;
+  S.autoNext = keepAutoNext;
+  S.pots = keepPots;
+  S.neidan = keepNd;
+  S.wing = keepWing;
+  S.houses = {};
+  S.hp = 60;
+  S.deadUntil = 0;
+  S.endless = false;
+  S.floor = 1;
+  S.bestFloor = 0;
+  S.lbSnapFloor = 0;
+  S.lbSnapLv = 0;
+  S.floorKills = {};
+  S.lifeBest = 0;
+  S.monI = 0;
+  S.monLv = 1;
+  S.kills = {};
+  S.spd10 = keepSpd10;
+  S.monHp = mon(0,1).hp;
+  if (typeof __pCacheReset === "function") __pCacheReset();
+  /* ★ 副将：等级归 1、行动状态清零、队伍回主将单上阵，但装备保留 */
+  if (typeof ensureHeroes === "function") ensureHeroes();
+  if (Array.isArray(S.heroes)) {
+    for (let i=1;i<S.heroes.length;i++) {
+      const h = S.heroes[i]; if (!h) continue;
+      h.lv = 1; h.xp = 0; h.ab = 0; h.deadT = 0; h.sh = 0; h.undCd = 0;
+      if (keepHeroEq[i]) h.eq = keepHeroEq[i];
+      try { h.hp = P(i).maxHp; } catch (e) { h.hp = -1; }
+    }
+  }
+  S.team = [0]; S.teamRage = 0;
+  if (typeof syncMainHeroLv === "function") syncMainHeroLv();
+  if (typeof __pCacheReset === "function") __pCacheReset();
+  const cf = rebCf();
+  log(`🌀 转生传输成功：花 ${RB_JUMP_COST}🔔 从 ${oldReb} 转直接跳到 ${target} 转！`);
+  log(`🛡️ 与普通转生不同：主将/副将身上装备全部保留｜技能/房屋/楼层/怪物解锁已重置，怪物属性 ×${cf.toFixed(2)}｜技能上限 ${effCap()}｜品质 ${RARE_NAMES[maxRare()]}｜技能点 ${S.sp}｜🧿内丹 Lv${S.neidan.lv}、🕊️翅膀完整保留`);
+  log(`🏆 转生累计：🌌终身 ${S.cumFloor.toLocaleString()} 层（本次+${addFloor}）｜⭐终身 ${S.cumLv.toLocaleString()} 级（本次+${addLv}）——已同步排行榜`);
+  renderTop();
   saveGame();
   try { await cloudSave(); } catch (e) {}
   tryLbRefresh(true);
