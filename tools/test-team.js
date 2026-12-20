@@ -276,6 +276,17 @@ for (const i of A.activeTeam()) A.setHeroHp(i, 0);
 A.tickCombat(1);
 ok(S.deadUntil > 0, "全员倒地触发死亡（复活倒计时）");
 
+/* v1.26.16：无尽死亡不掉层（原地复活） */
+S = A.S();
+S.deadUntil = 0; S.endless = true; S.floor = 42; S.lifeBest = 42;
+S.hp = A.P(0).maxHp; S.mp = A.P(0).maxMp;   /* 资源满，避免自动补给提前 return */
+S.monHp = 1e9;   /* 保证怪物不死，避免通关推进楼层 */
+for (const i of A.activeTeam()) A.setHeroHp(i, 0);
+A.tickCombat(1);
+ok(S.deadUntil > 0, "无尽全队倒地触发死亡");
+ok(S.floor === 42, `无尽死亡不掉层（原地复活后仍为第 42 层，实得 ${S.floor}）`);
+S.endless = false; S.deadUntil = 0;
+
 /* 复活恢复全队 */
 const anyDead = A.activeTeam().some((i) => A.heroHp(i) <= 0);
 ok(anyDead, "复活前队友均为 0 血");

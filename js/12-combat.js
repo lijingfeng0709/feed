@@ -141,14 +141,14 @@ function tickCombat(dt) {
   if (S.mp < p0.maxMp*S.autoMp/100 && bagN("coffee")) { take("coffee",1); S.mp = Math.min(p0.maxMp,S.mp+IT.coffee.mp); return; }
   else if (S.mp < p0.maxMp*S.autoMp/100 && bagN("tea")) { take("tea",1); S.mp = Math.min(p0.maxMp,S.mp+IT.tea.mp); return; }
 
-  /* 队伍全灭 = 死亡（原有惩罚：无尽 -5 层 / 普通 30 秒复活） */
+  /* 队伍全灭 = 死亡（无尽不掉层，原地复活 / 普通 30 秒复活） */
   if (allDown()) {
     if (S.deadUntil > 0) return;
     S.deadUntil = Date.now()+RESPAWN_TIME*1000; S.hp = 0; S.mp = 0;
     if (S.endless) {
-      const old = S.floor; S.floor = Math.max(1, S.floor-5);
+      /* 死亡不再掉落层数，原地复活后继续挑战当前层 */
       S.floorStart = Date.now();
-      log(`💀 小队在无尽 ${old} 层被 ${m.n} 全灭！${RESPAWN_TIME}秒后复活，层数 ${old}→${S.floor}（-5）`);
+      log(`💀 小队在无尽 ${S.floor} 层被 ${m.n} 全灭！${RESPAWN_TIME}秒后原地复活，层数保持不变（不掉层）`);
     } else { log(`💀 小队被 ${m.n} 全灭！${RESPAWN_TIME}秒后复活…`); }
     S.monHp = curMon().hp;
     bfx("heroDie", 0, 0);

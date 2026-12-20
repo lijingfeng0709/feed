@@ -28,7 +28,7 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(/Promise\.resolve\(offline\(\)\)\.then\(/.test(auth) && /try \{ saveGame\(\); \} catch \(e\) \{\}/.test(auth), V + " 03-auth：进入游戏异步结算并落盘离线收益");
   ok(/if \(!LOGGED_IN \|\| !S \|\| SIM_PAUSED\) return;/.test(loop) && /&& !SIM_PAUSED\) \{ fetchGlobalCfg/.test(loop), V + " 18-loop：离线结算期间暂停主循环与 60s 定时任务");
   ok(/id="offClose"/.test(html), V + " HTML：离线弹窗关闭按钮带 id（结算中可隐藏）");
-  ok(!/\?v=133/.test(html) && /\?v=138/.test(html), V + " HTML：脚本缓存版本升至 v138");
+  ok(!/\?v=133/.test(html) && /\?v=139/.test(html), V + " HTML：脚本缓存版本升至 v139");
 }
 
 /* ================= B. 背包与离线异步行为（07-utils-bag + 17-save 沙箱） ================= */

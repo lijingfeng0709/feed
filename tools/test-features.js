@@ -23,7 +23,7 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(/rbJumpTarget/.test(ui) && /askRebirthJump\(\)/.test(ui), V + " 21-ui：转生页转生传输 UI");
   ok(!/toggleCarryFloor\(\)/.test(ui) && !/FLOOR_CARRY_COST/.test(ui), V + " 21-ui：旧层数传输 UI 已移除");
   ok(/v1\.26\.15/.test(help) && /转生传输/.test(help), V + " 帮助页新增 v1.26.15 说明");
-  ok(!/\?v=137/.test(html) && /\?v=138/.test(html), V + " HTML：缓存版本升至 v138");
+  ok(!/\?v=137/.test(html) && /\?v=139/.test(html), V + " HTML：缓存版本升至 v139");
   /* 祭司光环相关断言 */
   ok(/function priestAura\(\)/.test(team) && /PRIEST_CLS/.test(team), V + " 07b-team：祭司光环函数");
   ok(/id: "aura"/.test(team), V + " 07b-team：祭司光环协同条目");

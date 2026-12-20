@@ -32,7 +32,7 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(!/localStorage\.setItem\("mr_slot_"/.test(cloud), V + " 01-cloud：不再有裸的 mr_slot setItem");
   ok(/trySetItem\(SES_KEY, u\)/.test(auth), V + " 03-auth：doLogin 会话写入改用 trySetItem");
   ok(/function saveAccs\(a\) \{ trySetItem\(ACC_KEY/.test(auth), V + " 03-auth：saveAccs 改用 trySetItem");
-  ok(!/\?v=135/.test(html) && /\?v=138/.test(html), V + " HTML：脚本缓存版本升至 v138");
+  ok(!/\?v=135/.test(html) && /\?v=139/.test(html), V + " HTML：脚本缓存版本升至 v139");
 }
 /* 帮助文档版本记录 */
 for (const V of ["2D版本", "1D版本"]) {
