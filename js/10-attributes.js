@@ -62,9 +62,10 @@ function P(i) {
   if (mod.defPct) baseDef *= 1 + mod.defPct;
 
   /* 6. 队伍协同 */
-  const buff = (typeof teamBuffs === "function") ? teamBuffs() : { dmg: 0, crit: 0, aspd: 0, edmg: 0, heal: 0, red: 0, splash: 0 };
+  const buff = (typeof teamBuffs === "function") ? teamBuffs() : { dmg: 0, crit: 0, aspd: 0, edmg: 0, heal: 0, red: 0, splash: 0, critDmg: 0, regen: 0, defPct: 0 };
   const dmgPct = buff.dmg || 0;
   pow *= 1 + dmgPct / 100;
+  baseDef *= 1 + (buff.defPct || 0) / 100;   /* 祭司光环：防御力加成 */
 
   /* 7. 百分比词条汇总 + 钳制 */
   const cap = (k, v) => Math.max(0, Math.min(AFFIX_CAP[k] == null ? v : AFFIX_CAP[k], v));
@@ -73,7 +74,7 @@ function P(i) {
     maxHp: Math.floor(baseHp), rng: Math.floor(rng), mag: Math.floor(mag),
     maxMp: Math.floor(maxMp), eva: Math.floor(eva),
     crit: Math.min(100, 5 + (A.crit || 0) + (mod.crit || 0) + (buff.crit || 0)),
-    critDmg: 150 + (A.critDmg || 0),
+    critDmg: 150 + (A.critDmg || 0) + (buff.critDmg || 0),
     eqCritDmg: A.critDmg || 0,
     aspd: cap("aspd", (A.aspd || 0) + (mod.aspd || 0) + (buff.aspd || 0)),
     ls: Math.min(100, A.ls || 0),
@@ -86,6 +87,7 @@ function P(i) {
     "allres","absorb","healShield","undying","healBoost","actSpd","taunt","dispel","mastery","resistPush","debuffRed",
     "eFire","eIce","eThunder","ePoison","eShadow","eHoly"];
   for (const k of KEYS) out[k] = cap(k, A[k] || 0);
+  out.regen = cap("regen", (A.regen || 0) + (buff.regen || 0));   /* 祭司光环：回血加成（面板单位 0.1%） */
   /* 职业元素亲和：带有元素的职业自带 30% 本元素增伤（对同属性敌人再放大） */
   if (hd && hd.elem >= 0) out[elemKey(hd.elem)] = cap(elemKey(hd.elem), (out[elemKey(hd.elem)] || 0) + 30);
   out.red = cap("red", (A.red || 0) + (mod.red || 0) + (buff.red || 0));

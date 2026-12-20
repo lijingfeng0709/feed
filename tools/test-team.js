@@ -68,7 +68,7 @@ globalThis.__api = {
   STA, STA_ORDER, DIM_KEYS, DIM_CONV, dimBonus, ELEM_KEYS, elemBonus, heroScreenX: null,
   HERO_DEF, HERO_UNLOCK, TEAM_MAX, heroAt, heroEq, heroHp, setHeroHp, heroUnlocked,
   activeTeam, teamBuffs, activeSynergy, setTeamOrder, toggleHeroTeam, addHeroXp, heroXpNeed,
-  heroDef, heroLvCap, canWearHero, eqScore, autoEquipBest, teamClasses,
+  heroDef, heroLvCap, canWearHero, eqScore, autoEquipBest, teamClasses, priestAura, PRIEST_CLS,
   tickCombat, curMon, mon, SLOTS, cfg, CFG, log: () => {},
   lanes: () => S.lanes, LV_TIERS, RARE_NAMES, IT, addIt, bagN, defSkills,
   ENDLESS_GOLD_CAP, getEqUid: () => uid, setEqUid: (v) => { uid = v; },

@@ -114,6 +114,14 @@ function settleLife() {
 const lbTotalFloor = () => (S.cumFloor||0) + Math.max(0, (S.lifeBest||0) - (S.lbSnapFloor||0));
 const lbTotalLv = () => (S.cumLv||0) + Math.max(0, totalLv() - (S.lbSnapLv||0));
 function canRebirth() { return SK.some((s)=>lv(s.id) >= 100); }
+/* ★ 层数传输：转生时花 100 牛铃把当世到达的最高层带到下一世作为起始层（默认关闭，UI 开关） */
+const FLOOR_CARRY_COST = 100;
+let carryFloorOn = false;
+function toggleCarryFloor() {
+  carryFloorOn = !carryFloorOn;
+  log(carryFloorOn ? `🔔 已开启层数传输：本次转生将消耗 ${FLOOR_CARRY_COST}🔔，把当世最高层带到下一世（不足 ${FLOOR_CARRY_COST}🔔 则不传输）` : "🔕 已关闭层数传输：转生后从无尽第 1 层重爬");
+  renderPanel();
+}
 let rebirthArm = 0;
 function askRebirth() {
   if (!canRebirth() || S.reb >= REB_MAX) return;
@@ -124,7 +132,8 @@ function askRebirth() {
     return;
   }
   rebirthArm = Date.now();
-  log("🌀 5秒内再次点击红色「确认转生」按钮执行！注意：怪物击杀解锁会全部重置，且转生后怪物属性增强！");
+  const carryTip = carryFloorOn ? `｜将消耗 ${FLOOR_CARRY_COST}🔔 传输层数` : "";
+  log("🌀 5秒内再次点击红色「确认转生」按钮执行！注意：怪物击杀解锁会全部重置，且转生后怪物属性增强！" + carryTip);
   renderPanel();
   setTimeout(() => {
     if (rebirthArm && Date.now() - rebirthArm >= 4900) { rebirthArm = 0; renderPanel(); }
@@ -132,6 +141,9 @@ function askRebirth() {
 }
 async function rebirth() {
   if (!canRebirth() || S.reb >= REB_MAX) return;
+  /* ★ 层数传输：本期达到的最高层（settleLife 前取，避免结算后 lifeBest 未变仍可用） */
+  const carryLv = Math.max(0, S.lifeBest | 0);
+  const wantCarry = carryFloorOn && carryLv > 1 && (S.bell || 0) >= FLOOR_CARRY_COST;
   const keepOpen = S.lanes.map((l)=>l.open);
   const keepTrash = Object.assign({}, S.autoTrash);
   const keepAutoNext = S.autoNext;
@@ -141,6 +153,14 @@ async function rebirth() {
   const keepSpd10 = spd10Unlocked() ? 1 : (S.spd10 || 0);
   const settled = settleLife();     /* 先结算当世成绩；幂等，冲榜已结算过的部分不会重复累加 */
   const addFloor = settled.df, addLv = settled.dl;
+  /* ★ 层数传输：扣牛铃，把当世最高层带到下一世作为起始层。
+     settleLife 已把 lifeBest 结算进 cumFloor 且 lbSnapFloor=lifeBest；
+     新世把 floor/bestFloor/lifeBest/lbSnapFloor 都设为该层，既解锁到该层又不会重复计分。 */
+  let carried = 0;
+  if (wantCarry) {
+    S.bell -= FLOOR_CARRY_COST;
+    carried = carryLv;
+  }
   S.sp = 20+S.reb*20;
   S.reb++;
   S.name = keepName;
@@ -158,12 +178,12 @@ async function rebirth() {
   S.hp = 60;
   S.deadUntil = 0;
   S.endless = false;
-  S.floor = 1;
-  S.bestFloor = 0;        /* 转生后无尽不继承上一世层数，从最底层重新解锁 */
-  S.lbSnapFloor = 0;      /* 新一世尚无已结算成绩 */
+  S.floor = carried > 0 ? carried : 1;
+  S.bestFloor = carried;        /* 无传输则 0（从最底层重新解锁）；传输则解锁到 carry 层 */
+  S.lbSnapFloor = carried;      /* 传输的层数已在上一世结算进 cumFloor，快照设为它避免重复计分 */
   S.lbSnapLv = 0;
   S.floorKills = {};
-  S.lifeBest = 0;
+  S.lifeBest = carried;         /* 新世起始层计入当世最高层，继续往上爬才会产生新结算增量 */
   S.monI = 0;
   S.monLv = 1;
   S.kills = {};
@@ -173,7 +193,10 @@ async function rebirth() {
   if (typeof resetHeroesForRebirth === "function") resetHeroesForRebirth();
   const cf = rebCf();
   log(`🌀 第 ${S.reb} 次转生完成！保留 ${S.sp} 技能点｜怪物属性增强至 ×${cf.toFixed(2)}｜技能等级上限 → ${effCap()}（每转+60）｜品质解锁 → ${RARE_NAMES[maxRare()]}（每转+1档）｜🧿内丹 Lv${S.neidan.lv} 与 🕊️${S.wing.stage?WING_NAMES[S.wing.stage-1]:"未觉醒翅膀"} 完整保留`);
+  if (carried > 0) log(`🌌 层数传输成功：消耗 ${FLOOR_CARRY_COST}🔔，下一世无尽从第 ${carried} 层起步（需先通关十境界第10层重新解锁无尽；该层已结算过，不会重复计入排行榜）`);
+  else if (carryFloorOn) log(`🔕 层数传输未生效：需当世最高层 >1 且牛铃 ≥ ${FLOOR_CARRY_COST}🔔（本次最高层 ${carryLv}、牛铃 ${Math.floor(S.bell)||0}）`);
   log(`🏆 转生累计：🌌终身 ${S.cumFloor.toLocaleString()} 层（本次+${addFloor}）｜⭐终身 ${S.cumLv.toLocaleString()} 级（本次+${addLv}）——已同步排行榜`);
+  carryFloorOn = false;   /* 传输开关一次性，转生后复位，避免下次误扣牛铃 */
   saveGame();
   try { await cloudSave(); } catch (e) {}
   tryLbRefresh(true);

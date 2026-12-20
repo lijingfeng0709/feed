@@ -173,8 +173,32 @@ const TEAM_SYNERGY = [
   { id: "hunt", n: "猎影疾行", d: "游侠＋刺客：全队暴击 +8%，攻速 +8%" },
   { id: "elem", n: "元素圣祷", d: "法师＋祭司：全队元素增伤 +18%" },
   { id: "burst", n: "爆裂箭雨", d: "法师＋游侠：全队溅射 +10%" },
-  { id: "tri", n: "铁三角", d: "剑士＋法师＋祭司：全队伤害 +8%" }
+  { id: "tri", n: "铁三角", d: "剑士＋法师＋祭司：全队伤害 +8%" },
+  { id: "aura", n: "祭司光环", d: "祭司上阵：按祭司等级给全队回血/爆伤/暴击/攻击/防御加成（见英雄页）" }
 ];
+/* ★ 祭司光环：祭司✨上阵时按自身等级给全队温和增益。
+   曲线（L=祭司等级）：爆伤 +0.6L、回血 +0.15L（面板单位0.1%）、防御 +0.05L%、
+   攻击(全队伤害) +0.03L%、暴击 +0.02L%。Lv120 时约 +72爆伤/+1.8%回血/+6%防/+3.6%攻/+2.4%暴击，
+   高等级靠 AFFIX_CAP 钳制，不变态也不鸡肋。 */
+const PRIEST_CLS = (() => { const i = HERO_DEF.findIndex((h) => h.id === "priest"); return i >= 0 ? i : 3; })();
+function priestAura() {
+  const o = { lv: 0, critDmg: 0, regen: 0, defPct: 0, dmg: 0, crit: 0 };
+  const team = activeTeam();
+  for (const i of team) {
+    const h = heroAt(i);
+    if (!h || (h.cls | 0) !== PRIEST_CLS) continue;
+    o.lv = Math.max(1, h.lv | 0);
+    break;   /* 队伍里最多一名祭司，取最高等级 */
+  }
+  if (!o.lv) return o;
+  const L = o.lv;
+  o.critDmg = Math.floor(L * 0.6);
+  o.regen = Math.floor(L * 0.15);
+  o.defPct = +(L * 0.05).toFixed(1);
+  o.dmg = +(L * 0.03).toFixed(1);
+  o.crit = +(L * 0.02).toFixed(1);
+  return o;
+}
 function teamClasses() {
   const out = [];
   const team = (S && Array.isArray(S.team)) ? S.team : [0];
@@ -189,14 +213,22 @@ function teamClasses() {
 function teamBuffs() {
   const cls = teamClasses();
   const has = (id) => cls.indexOf(id) >= 0;
-  const o = { dmg: 0, crit: 0, aspd: 0, edmg: 0, heal: 0, red: 0, splash: 0, list: [] };
-  const add = (k, v, n, d) => { o[k] += v; o.list.push({ k, v, n, d }); };
+  const o = { dmg: 0, crit: 0, aspd: 0, edmg: 0, heal: 0, red: 0, splash: 0,
+    critDmg: 0, regen: 0, defPct: 0, list: [] };
+  const add = (k, v, n, d) => { o[k] = (o[k] || 0) + v; o.list.push({ k, v, n, d }); };
   if (cls.length > 1) add("dmg", Math.min(8, (cls.length - 1) * 4), "职业搭配", `${cls.length} 名不同职业上阵，全队伤害 +${Math.min(8, (cls.length - 1) * 4)}%`);
   if (has("sword") && has("priest")) { add("red", 10, "圣盾同盟", "剑士减伤 +10%"); add("heal", 15, "圣盾同盟", "祭司治疗 +15%"); }
   if (has("ranger") && has("assassin")) { add("crit", 8, "猎影疾行", "全队暴击 +8%"); add("aspd", 8, "猎影疾行", "全队攻速 +8%"); }
   if (has("mage") && has("priest")) { add("edmg", 18, "元素圣祷", "全队元素增伤 +18%"); }
   if (has("mage") && has("ranger")) { add("splash", 10, "爆裂箭雨", "全队溅射 +10%"); }
   if (has("sword") && has("mage") && has("priest")) { add("dmg", 8, "铁三角", "战法牧齐备，全队伤害 +8%"); }
+  /* ★ 祭司光环：按祭司等级给全队五项温和增益 */
+  const au = priestAura();
+  if (au.lv) {
+    o.critDmg += au.critDmg; o.regen += au.regen; o.defPct += au.defPct;
+    o.dmg += au.dmg; o.crit += au.crit;
+    o.list.push({ k: "aura", v: au.lv, n: "祭司光环", d: `祭司 Lv${au.lv}：全队爆伤+${au.critDmg}、回血+${(au.regen/10).toFixed(1)}%/s、防御+${au.defPct}%、攻击+${au.dmg}%、暴击+${au.crit}%` });
+  }
   return o;
 }
 function activeSynergy() {
@@ -209,6 +241,7 @@ function activeSynergy() {
   if (has("mage") && has("priest")) on.push("elem");
   if (has("mage") && has("ranger")) on.push("burst");
   if (has("sword") && has("mage") && has("priest")) on.push("tri");
+  if (priestAura().lv) on.push("aura");
   return on;
 }
 

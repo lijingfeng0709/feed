@@ -124,9 +124,12 @@ function heroPageHTML() {
   }
   h += `<div class="hint" style="color:#8af;margin-top:8px">━━━━━ 🤝 团队协同（按上阵职业自动生效） ━━━━━</div>`;
   const on = activeSynergy();
+  const au = (typeof priestAura === "function") ? priestAura() : null;
   for (const s of TEAM_SYNERGY) {
     const act = on.indexOf(s.id) >= 0;
-    h += `<div class="row" style="background:${act ? "#1b2a1f" : "#1a1d2a"}"><span class="name" style="color:${act ? "#7ee0a0" : "#666"}">${act ? "✅" : "⬜"} ${s.n}</span><span class="info">${s.d}</span></div>`;
+    let desc = s.d;
+    if (s.id === "aura" && au && au.lv) desc = `✨祭司 Lv${au.lv}：全队 回血+${(au.regen/10).toFixed(1)}%/s｜爆伤+${au.critDmg}｜暴击+${au.crit}%｜攻击+${au.dmg}%｜防御+${au.defPct}%`;
+    h += `<div class="row" style="background:${act ? "#1b2a1f" : "#1a1d2a"}"><span class="name" style="color:${act ? "#7ee0a0" : "#666"}">${act ? "✅" : "⬜"} ${s.n}</span><span class="info">${desc}</span></div>`;
   }
   h += `<div class="hint">📈 英雄等级：<b style="color:#ffd479">主将（剑士）等级 = 自身最高战斗技能等级</b>（打怪升技能即升等级，装备需求也看技能等级）｜副将随击杀获得英雄经验（${hNum(heroXpNeed(1))} 起，上限跟随技能上限 ${heroLvCap()}），装备需求看英雄等级。</div>`;
   return h;
