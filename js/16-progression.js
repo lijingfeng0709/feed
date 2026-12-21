@@ -179,29 +179,32 @@ async function rebirth() {
   tryLbRefresh(true);
 }
 
-/* ★ 转生传输：花固定 100 牛铃，直接跳到指定转生次数。
-   与普通转生的唯一区别：完全重置进度，但主将/副将身上已穿戴装备全部保留。 */
+/* ★ 穿越转生专属花费：固定 100 牛铃 */
 const RB_JUMP_COST = 100;
-function askRebirthJump() {
-  const el = (typeof $ === "function") ? $("rbJumpTarget") : null;
+
+/* ★ 穿越转生（可上可下）：花固定 100 牛铃，自选 0~REB_MAX 转。
+   完全重置进度，但主将/副将身上装备全部保留；目标次数可低于当前（向下穿越），也可为 0 转。 */
+function askTimeTravel() {
+  const el = (typeof $ === "function") ? $("rbTimeTarget") : null;
   const target = Math.floor(+(el && el.value || 0));
-  if (!target || target <= (S.reb||0)) { log(`⚠️ 目标转生次数需大于当前 ${S.reb||0} 转`); return; }
-  if (target > REB_MAX) { log(`⚠️ 目标转生次数不能超过 ${REB_MAX} 转`); return; }
-  if ((S.bell||0) < RB_JUMP_COST) { log(`⚠️ 牛铃不足：转生传输需 ${RB_JUMP_COST}🔔（现有 ${Math.floor(S.bell)||0}）`); return; }
+  if (isNaN(target) || target < 0 || target > REB_MAX) { log(`⚠️ 目标转生次数需在 0~${REB_MAX} 之间`); return; }
   const oldReb = S.reb||0;
-  if (!confirm(`⚠️ 确认花 ${RB_JUMP_COST}🔔 从 ${oldReb} 转直接传输到 ${target} 转？\n\n`
-    + `· 技能/房屋/楼层/怪物解锁全部重置，怪物属性增强至 ×${Math.pow(1+cfg("rebMonCf"), target).toFixed(2)}\n`
+  if (target === oldReb) { log(`⚠️ 当前已是 ${oldReb} 转，无需穿越`); return; }
+  if ((S.bell||0) < RB_JUMP_COST) { log(`⚠️ 牛铃不足：穿越转生需 ${RB_JUMP_COST}🔔（现有 ${Math.floor(S.bell)||0}）`); return; }
+  const dir = target > oldReb ? `向上到 ${target} 转` : `向下到 ${target} 转`;
+  if (!confirm(`⚠️ 确认花 ${RB_JUMP_COST}🔔 从 ${oldReb} 转穿越${dir}？\n\n`
+    + `· 技能/房屋/楼层/怪物解锁全部重置，怪物属性变为 ×${Math.pow(1+cfg("rebMonCf"), target).toFixed(2)}\n`
     + `· 与普通转生不同：主将与副将身上已穿戴的装备全部保留\n`
     + `· 技能点重置为 ${20+target*20}，品质解锁上限变为【${RARE_NAMES[Math.min(RARE_NAMES.length-1,4+target)]}】\n`
     + `· 🧿内丹 / 🕊️翅膀 / ⏩10×加速解锁完整保留；当世层数与等级结算入榜`)) return;
-  rebirthJump(target);
+  timeTravel(target);
 }
-async function rebirthJump(target) {
+async function timeTravel(target) {
   target = Math.floor(+target);
   const oldReb = S.reb||0;
-  if (!target || target <= oldReb || target > REB_MAX) return;
+  if (isNaN(target) || target < 0 || target > REB_MAX || target === oldReb) return;
   if ((S.bell||0) < RB_JUMP_COST) return;
-  /* ★ 保留装备：主将 S.eq + 副将 h.eq 原样保留（这是与普通转生的唯一区别） */
+  /* ★ 保留装备：主将 S.eq + 副将 h.eq 原样保留 */
   const keepMainEq = JSON.parse(JSON.stringify(S.eq || {}));
   const keepHeroEq = (S.heroes||[]).map((h)=> h && h.eq ? JSON.parse(JSON.stringify(h.eq)) : null);
   const keepOpen = S.lanes.map((l)=>l.open);
@@ -211,7 +214,7 @@ async function rebirthJump(target) {
   const keepNd = S.neidan, keepWing = S.wing;
   const keepName = S.name;
   const keepSpd10 = spd10Unlocked() ? 1 : (S.spd10 || 0);
-  const settled = settleLife();     /* 当世成绩结算入榜，只结算一次，跳过的转生不重复累计 */
+  const settled = settleLife();     /* 当世成绩结算入榜，只结算一次，不重复累计 */
   const addFloor = settled.df, addLv = settled.dl;
   S.bell -= RB_JUMP_COST;
   S.reb = target;
@@ -243,7 +246,6 @@ async function rebirthJump(target) {
   S.spd10 = keepSpd10;
   S.monHp = mon(0,1).hp;
   if (typeof __pCacheReset === "function") __pCacheReset();
-  /* ★ 副将：等级归 1、行动状态清零、队伍回主将单上阵，但装备保留 */
   if (typeof ensureHeroes === "function") ensureHeroes();
   if (Array.isArray(S.heroes)) {
     for (let i=1;i<S.heroes.length;i++) {
@@ -257,7 +259,8 @@ async function rebirthJump(target) {
   if (typeof syncMainHeroLv === "function") syncMainHeroLv();
   if (typeof __pCacheReset === "function") __pCacheReset();
   const cf = rebCf();
-  log(`🌀 转生传输成功：花 ${RB_JUMP_COST}🔔 从 ${oldReb} 转直接跳到 ${target} 转！`);
+  const dirWord = target > oldReb ? "向上穿越到" : "向下穿越到";
+  log(`🕳️ 穿越转生成功：花 ${RB_JUMP_COST}🔔 从 ${oldReb} 转${dirWord} ${target} 转！`);
   log(`🛡️ 与普通转生不同：主将/副将身上装备全部保留｜技能/房屋/楼层/怪物解锁已重置，怪物属性 ×${cf.toFixed(2)}｜技能上限 ${effCap()}｜品质 ${RARE_NAMES[maxRare()]}｜技能点 ${S.sp}｜🧿内丹 Lv${S.neidan.lv}、🕊️翅膀完整保留`);
   log(`🏆 转生累计：🌌终身 ${S.cumFloor.toLocaleString()} 层（本次+${addFloor}）｜⭐终身 ${S.cumLv.toLocaleString()} 级（本次+${addLv}）——已同步排行榜`);
   renderTop();

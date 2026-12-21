@@ -161,17 +161,16 @@ function tickCombat(dt) {
     if (p.regen > 0 && heroHp(i) > 0) setHeroHp(i, Math.min(p.maxHp, heroHp(i) + p.maxHp*(p.regen/1000)*dt));
   }
 
-  /* 无尽限时 */
+  /* 无尽限时（超时不再掉层：原地重置本层挑战，楼层保持不变） */
   if (S.endless) {
     if (!S.floorStart) S.floorStart = Date.now();
     if (Date.now() - S.floorStart > FLOOR_LIMIT*1000) {
-      const old = S.floor;
-      S.floor = Math.max(1, S.floor-5);
+      /* 超时不再自动降 5 层：楼层保持不变，仅重置本层怪物与计时，原地重新挑战 */
       S.floorStart = Date.now();
       S.monHp = endlessMon(S.floor).hp;
       for (const i of team) { const h = heroAt(i); if (h) h.ab = 0; }
       monCd = 1.0; monSkillCd = MON_SKILL_CD;
-      log(`⏰ 限时失败！${FLOOR_LIMIT/60}分钟内未能击败第 ${old} 层，自动降至第 ${S.floor} 层`);
+      log(`⏰ 限时失败！${FLOOR_LIMIT/60}分钟内未能击败第 ${S.floor} 层，楼层保持不变（不掉层），原地重新挑战本层`);
       return;
     }
   }

@@ -1,5 +1,5 @@
 "use strict";
-/* v1.26.15 回归：转生传输（100牛铃直达指定转生次数，保留装备）+ 祭司团队光环 */
+/* v1.26.18 回归：穿越转生（100牛铃自选0~12转、可上可下、保留装备）+ 祭司团队光环 + 转生传输已移除 */
 const vm = require("vm"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 let pass = 0, fail = 0;
@@ -12,18 +12,26 @@ for (const V of ["2D版本", "1D版本"]) {
   const prog = src("16-progression.js"), team = src("07b-team.js"), attr = src("10-attributes.js");
   const ui = src("21-ui-panel.js"), common = src("19-ui-common.js"), help = src("20-ui-help.js");
   const html = fs.readFileSync(path.join(base, "index.html"), "utf8");
-  ok(/const RB_JUMP_COST = 100/.test(prog), V + " 16-prog：转生传输价 100 牛铃");
-  ok(/async function rebirthJump\(target\)/.test(prog), V + " 16-prog：转生传输执行函数");
-  ok(/function askRebirthJump\(\)/.test(prog), V + " 16-prog：转生传输入口（二次确认）");
-  ok(/S\.bell -= RB_JUMP_COST/.test(prog), V + " 16-prog：传输扣 100 牛铃");
-  ok(/S\.reb = target/.test(prog), V + " 16-prog：传输直接设置目标转生次数");
+  /* 转生传输已彻底移除 */
+  ok(/const RB_JUMP_COST = 100/.test(prog), V + " 16-prog：穿越花费常量 100 牛铃");
+  ok(!/function askRebirthJump\(\)/.test(prog) && !/async function rebirthJump\(/.test(prog), V + " 16-prog：转生传输函数已移除");
+  ok(!/rbJumpTarget/.test(ui) && !/askRebirthJump\(\)/.test(ui), V + " 21-ui：转生传输 UI 已移除");
+  ok(/v1\.26\.18/.test(help) && /移除/.test(help) && /转生传输/.test(help), V + " 帮助页新增 v1.26.18 移除说明");
+  ok(!/FLOOR_CARRY_COST|carryFloorOn|toggleCarryFloor/.test(prog), V + " 16-prog：旧层数传输代码已移除");
+  /* 穿越转生就位 */
+  ok(/function askTimeTravel\(\)/.test(prog) && /async function timeTravel\(target\)/.test(prog), V + " 16-prog：穿越转生入口+执行函数");
+  ok(/S\.bell -= RB_JUMP_COST/.test(prog), V + " 16-prog：穿越扣 100 牛铃");
+  ok(/S\.reb = target/.test(prog), V + " 16-prog：穿越直接设置目标转生次数");
   ok(/S\.eq = keepMainEq/.test(prog), V + " 16-prog：主将装备保留");
   ok(/if \(keepHeroEq\[i\]\) h\.eq = keepHeroEq\[i\]/.test(prog), V + " 16-prog：副将装备保留");
-  ok(!/FLOOR_CARRY_COST|carryFloorOn|toggleCarryFloor/.test(prog), V + " 16-prog：旧层数传输代码已移除");
-  ok(/rbJumpTarget/.test(ui) && /askRebirthJump\(\)/.test(ui), V + " 21-ui：转生页转生传输 UI");
-  ok(!/toggleCarryFloor\(\)/.test(ui) && !/FLOOR_CARRY_COST/.test(ui), V + " 21-ui：旧层数传输 UI 已移除");
-  ok(/v1\.26\.15/.test(help) && /转生传输/.test(help), V + " 帮助页新增 v1.26.15 说明");
-  ok(!/\?v=137/.test(html) && /\?v=139/.test(html), V + " HTML：缓存版本升至 v139");
+  ok(/rbTimeTarget/.test(ui) && /askTimeTravel\(\)/.test(ui), V + " 21-ui：转生页穿越转生 UI");
+  ok(/v1\.26\.17/.test(help) && /穿越转生/.test(help), V + " 帮助页新增 v1.26.17 穿越转生说明");
+  ok(/限时超时自动降 5 层.*取消|取消.*限时超时自动降 5 层/.test(help), V + " 帮助页 v1.26.17 说明限时不掉层");
+  /* 限时超时不掉层：12-combat 中不得再有 -5 层 */
+  const combat = src("12-combat.js");
+  ok(!/S\.floor = Math\.max\(1, S\.floor\s*-\s*5\)/.test(combat), V + " 12-combat：限时超时降 5 层已移除");
+  ok(/楼层保持不变（不掉层），原地重新挑战/.test(combat), V + " 12-combat：限时超时原地重挑战");
+  ok(!/\?v=140/.test(html) && /\?v=141/.test(html), V + " HTML：缓存版本升至 v141");
   /* 祭司光环相关断言 */
   ok(/function priestAura\(\)/.test(team) && /PRIEST_CLS/.test(team), V + " 07b-team：祭司光环函数");
   ok(/id: "aura"/.test(team), V + " 07b-team：祭司光环协同条目");
@@ -76,7 +84,7 @@ globalThis.__api = {
   S: () => S, setS: (v) => { S = v; }, newGameState, ensureHeroes, migrateHeroes,
   P, heroAt, heroDef, activeTeam, teamBuffs, activeSynergy, priestAura, PRIEST_CLS,
   setTeamOrder, toggleHeroTeam, heroLvCap, __pCacheReset,
-  rebirth, canRebirth, settleLife, RB_JUMP_COST, rebirthJump, askRebirthJump,
+  rebirth, canRebirth, settleLife, RB_JUMP_COST, timeTravel, askTimeTravel,
   defSkills, defLanes, giveStarterGear, resetHeroesForRebirth, lv, REB_MAX
 };`;
 vm.runInContext(code, sandbox, { filename: "bundle.js" });
@@ -140,57 +148,67 @@ ok(A.PRIEST_CLS === 3, "祭司职业索引 = 3");
   ok(p.crit <= 50, `暴击面板受 cap50 钳制（${p.crit}）`);
 }
 
-/* ---- B2. 转生传输 ---- */
+/* ---- B2. 穿越转生（可上可下） ---- */
 (async () => {
-  // 牛铃不足：不传输
+  // 转生传输函数确已移除
+  ok(typeof A.rebirthJump === "undefined" && typeof A.askRebirthJump === "undefined", "转生传输函数已移除（沙箱无 rebirthJump/askRebirthJump）");
+  // 非法目标：越界/等于当前：不动、不扣费
   {
     const S = freshState();
-    S.bell = 50; S.reb = 0;
-    await A.rebirthJump(3);
-    ok(A.S().reb === 0 && A.S().bell === 50, "牛铃不足：不传输、不扣牛铃");
+    S.bell = 500; S.reb = 3;
+    await A.timeTravel(3);   // 等于当前
+    await A.timeTravel(13);  // 超上限
+    await A.timeTravel(-1);  // 负数
+    ok(A.S().reb === 3 && A.S().bell === 500, "穿越：目标非法（等于当前/越界）：不穿越、不扣费");
   }
-  // 目标不合法：不传输
+  // 牛铃不足：不穿越
+  {
+    const S = freshState();
+    S.bell = 50; S.reb = 3;
+    await A.timeTravel(1);
+    ok(A.S().reb === 3 && A.S().bell === 50, "穿越：牛铃不足不穿越、不扣费");
+  }
+  // 向下穿越：5 转 → 2 转，扣费、装备保留、进度重置、倍率/技能点按低次数回调
+  {
+    const S = freshState();
+    S.bell = 500; S.reb = 5; S.gold = 999; S.houses.acc = 5;
+    S.skills.acc.lv = 120;
+    S.endless = true; S.floor = 88; S.bestFloor = 88; S.lifeBest = 88; S.lbSnapFloor = 88;
+    S.eq.weapon = fakeEq("weapon", "TT_MAIN_SWORD");
+    A.ensureHeroes();
+    const h1 = A.heroAt(1); h1.lv = 90; h1.eq.weapon = fakeEq("weapon", "TT_HERO1_BOW");
+    const mainUid = S.eq.weapon.uid, heroUid = h1.eq.weapon.uid;
+    await A.timeTravel(2);
+    const r = A.S();
+    ok(r.bell === 400, `向下穿越：扣 100 牛铃（实得 ${r.bell}）`);
+    ok(r.reb === 2, `向下穿越：转生次数 = 2（实得 ${r.reb}）`);
+    ok(r.sp === 20 + 2*20, `向下穿越：技能点按 2 转回调 = ${20+2*20}（实得 ${r.sp}）`);
+    ok(r.eq.weapon && r.eq.weapon.uid === mainUid, "向下穿越：主将装备保留");
+    ok(r.heroes[1] && r.heroes[1].eq.weapon && r.heroes[1].eq.weapon.uid === heroUid, "向下穿越：副将装备保留");
+    ok(r.skills.acc.lv === 1 && Object.keys(r.houses).length === 0, "向下穿越：技能/房屋重置");
+    ok(r.endless === false && r.floor === 1 && r.lifeBest === 0, "向下穿越：无尽楼层重置");
+    ok(r.heroes[1].lv === 1 && r.team.length === 1 && r.team[0] === 0, "向下穿越：副将等级归1、队伍回主将");
+  }
+  // 向上穿越：2 转 → 4 转
   {
     const S = freshState();
     S.bell = 500; S.reb = 2;
-    await A.rebirthJump(2);   // 等于当前
-    await A.rebirthJump(1);   // 小于当前
-    await A.rebirthJump(99);  // 超上限
-    ok(A.S().reb === 2 && A.S().bell === 500, "目标次数不合法（≤当前或>上限）：不传输");
+    S.eq.armor = fakeEq("armor", "TT_UP_ARMOR");
+    const uid = S.eq.armor.uid;
+    await A.timeTravel(4);
+    const r = A.S();
+    ok(r.reb === 4 && r.bell === 400, `向上穿越：转生次数 4、扣 100 牛铃（实得 ${r.reb}/${r.bell}）`);
+    ok(r.sp === 20 + 4*20, `向上穿越：技能点按 4 转给（实得 ${r.sp}）`);
+    ok(r.eq.armor && r.eq.armor.uid === uid, "向上穿越：装备保留");
   }
-  // 正常传输：0转 → 3转，保留装备、重置进度
+  // 穿越到 0 转
   {
     const S = freshState();
-    S.bell = 500; S.reb = 0; S.gold = 999; S.houses.acc = 5;
-    S.endless = true; S.floor = 88; S.bestFloor = 88; S.lifeBest = 88; S.lbSnapFloor = 88;
-    S.cumFloor = 1000; S.neidan.lv = 20; S.wing.stage = 3;
-    // 主将装备
-    S.eq.weapon = fakeEq("weapon", "MAIN_SWORD");
-    S.eq.armor  = fakeEq("armor", "MAIN_ARMOR");
-    // 副将装备（游侠 index1）
-    A.ensureHeroes();
-    const h1 = A.heroAt(1); h1.lv = 90; h1.eq.weapon = fakeEq("weapon", "HERO1_BOW");
-    const mainName = S.eq.weapon.name, heroName = h1.eq.weapon.name;
-    const mainUid = S.eq.weapon.uid, heroUid = h1.eq.weapon.uid;
-    await A.rebirthJump(3);
-    const r = A.S();
-    ok(r.bell === 400, `传输成功：扣 100 牛铃（实得 ${r.bell}）`);
-    ok(r.reb === 3, `传输成功：转生次数 = 3（实得 ${r.reb}）`);
-    ok(r.sp === 20 + 3*20, `技能点按新次数给 = ${20+3*20}（实得 ${r.sp}）`);
-    // 装备保留
-    ok(r.eq.weapon && r.eq.weapon.name === mainName && r.eq.weapon.uid === mainUid, "主将装备保留（名称/uid 一致）");
-    ok(r.eq.armor && r.eq.armor.name === "TAG_MAIN_ARMOR", "主将第二件装备也保留");
-    ok(r.heroes[1] && r.heroes[1].eq.weapon && r.heroes[1].eq.weapon.name === heroName && r.heroes[1].eq.weapon.uid === heroUid, "副将装备保留（名称/uid 一致）");
-    // 进度重置
-    ok(r.skills.acc.lv === 1 && r.skills.pow.lv === 1, "技能全部重置为 Lv1");
-    ok(Object.keys(r.houses).length === 0, "房屋重置");
-    ok(r.endless === false && r.floor === 1 && r.bestFloor === 0 && r.lifeBest === 0, "无尽楼层/当世最高重置");
-    ok(r.neidan.lv === 20 && r.wing.stage === 3, "内丹/翅膀完整保留");
-    ok(r.heroes[1].lv === 1, "副将等级归 1");
-    ok(r.team.length === 1 && r.team[0] === 0, "队伍回到主将单上阵");
-    ok(r.cumFloor === 1000 + 88 - 88 || r.cumFloor === 1000, "累计层结算幂等（快照已到 88 不重复加）");
+    S.bell = 500; S.reb = 3;
+    await A.timeTravel(0);
+    ok(A.S().reb === 0 && A.S().bell === 400, "穿越到 0 转：允许，扣 100 牛铃");
   }
-  // 普通转生仍清空装备（与传输形成对照）
+  // 普通转生仍清空装备（与穿越形成对照）
   {
     const S = freshState();
     S.eq.weapon = fakeEq("weapon", "SHOULD_BE_CLEARED");

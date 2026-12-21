@@ -174,7 +174,7 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(/function showLeaveModal\(\)/.test(saveSrc) && /function leaveSaveNow\(\)/.test(saveSrc), V + " 源码：离开提醒弹窗函数已实现");
   ok(/onclick="manualSave\(\)"/.test(uiSrc), V + " 源码：顶栏含「💾 存档」按钮");
   ok(/id="leaveModal"/.test(html) && /id="leaveLastSave"/.test(html), V + " HTML：含离开提醒弹窗");
-  ok(!/\?v=133/.test(html) && /\?v=139/.test(html), V + " HTML：脚本缓存版本已升至 v139");
+  ok(!/\?v=133/.test(html) && /\?v=141/.test(html), V + " HTML：脚本缓存版本已升至 v141");
 }
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
