@@ -84,12 +84,13 @@ function usePill(id, n) {
 
 /* 翅膀 */
 const WING_NAMES = ["凡羽","灵羽","玄羽","天羽","金羽","圣羽","神羽","鸿蒙之翼","太初之翼","无极之翼","天道之翼","混沌之翼"];
-const WING_FEATHER = [10,30,80,200,500,1200,3000,7000,15000,35000,80000];
+const WING_FEATHER = [10,30,80,200,500,1200,3000,7000,15000,35000,80000,180000];
 const wingGold = (st) => capGoldCost(Math.floor(50000*Math.pow(2.2, st)));
 function upWing() {
   const w = S.wing;
   if (w.stage >= 12) { log("🕊️ 已达混沌之翼（最高阶）"); return; }
   const need = WING_FEATHER[w.stage], gold = wingGold(w.stage);
+  if (!need) return;
   if (bagN("yuLing") < need || S.gold < gold) {
     log(`🕊️ 升阶材料不足：需 🕊️羽翎×${need}（现有${bagN("yuLing")}）＋${goldTxt(gold)}💰（现有${dcomma(S.gold)}）`);
     return;
@@ -141,8 +142,8 @@ async function rebirth() {
   const keepSpd10 = spd10Unlocked() ? 1 : (S.spd10 || 0);
   const settled = settleLife();     /* 先结算当世成绩；幂等，冲榜已结算过的部分不会重复累加 */
   const addFloor = settled.df, addLv = settled.dl;
-  S.sp = 20+S.reb*20;
   S.reb++;
+  S.sp = 20+S.reb*20;
   S.name = keepName;
   S.skills = defSkills();
   for (const k in S.slotMap) { if (typeof S.slotMap[k] === "object") delete S.slotMap[k]; }

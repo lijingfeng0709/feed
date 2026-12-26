@@ -22,7 +22,7 @@ async function lbRush() {
   renderPanel();
   try { await cloudSave(); } catch (e) {}
   tryLbRefresh(true);
-  setTimeout(() => { try { lbFetch(true); renderPanel(); } catch (e) {} }, 2500);
+  setTimeout(() => { try { lbFetch(false); } catch (e) {} }, 2500);
 }
 
 async function lbFetch(silent) {

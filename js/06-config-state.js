@@ -202,8 +202,10 @@ function newGameState() {
   ensureHeroes();          /* 五名英雄（副将按条件解锁），队伍先上阵主将一人 */
 }
 let S = null, selSlot = null, bagPage = 0, potSel = null, bagSearch = "", bellQty = 1, ndQty = 1, gbQty = 1, xhQty = 1;
-function deadLeftMs() { return S.deadUntil - Date.now(); }
-function isDead() { return S.deadUntil > Date.now(); }
+let SIM_NOW = 0;
+function simNow() { return (typeof OFFLINE_SIM !== "undefined" && OFFLINE_SIM) ? SIM_NOW : Date.now(); }
+function deadLeftMs() { return S.deadUntil - simNow(); }
+function isDead() { return S.deadUntil > simNow(); }
 function reviveNow() {
   S.deadUntil = 0;
   /* 全队复活：行动条清零，护盾重置 */

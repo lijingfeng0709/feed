@@ -273,7 +273,10 @@ function bagSearchHTML() {
       }
     }
   }
-  return `<div id="bagSearchRes">${rows || `<div class="hint">🔍 未找到「${bagSearch}」相关物品</div>`}</div>`;
+  return `<div id="bagSearchRes">${rows || `<div class="hint">🔍 未找到「${escHtml(bagSearch)}」相关物品</div>`}</div>`;
+}
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
 }
 function renderBagSearchRes() {
   const box = $("bagSearchRes"); if (!box) return;
@@ -293,14 +296,14 @@ function openEqMenu(key, ev) {
   const qc = (!qMaxed && QUAL[e.rare]) ? QUAL[e.rare] : null;
   const uc = upgCfg(e);
   const pc = punchCost(e);
-  const okWear = canWear(e);
+  const okWear = canWearHero(e, eqHero);
   let h = `<div style="padding:4px 6px;color:#ffd479;font-size:12px;font-weight:bold" class="r${e.rare}">${EQIC[e.slot]} ${eqNameFull(e)}</div>`
     +`<div style="padding:0 6px 4px;color:#889;font-size:10px">【${RARE_NAMES[e.rare]}·${nameBandName(e.reqLv)}·Lv${e.reqLv}档】${eqValStr(e)}</div>`
     +`<button onclick="hideEqMenu();doEnh(${ra});renderPanel()" ${e.plus>=ENH_MAX||!canAfford(ef.mats,ef.gold)?"disabled":""}>🔨 强化（${e.plus>=ENH_MAX?"已满":(enhRate(e)*100).toFixed(0)+"%｜"+goldTxt(ef.gold)+"💰"}）</button>`
     +`<button onclick="hideEqMenu();upQuality(${ra})" ${qMaxed||!qc||!canAfford(qc.mats,qc.gold)?"disabled":""}>🏆 升阶（${qMaxed?(e.rare>=RARE_NAMES.length-1?"最高":"转生解锁上限"):(qualRate(e.rare)*100).toFixed(0)+"%｜"+goldTxt(qc.gold)+"💰"}）</button>`
     +`<button onclick="hideEqMenu();upTier(${ra})" ${!uc||!canWearAt(e,uc.to)||!canAfford(uc.mats,uc.gold)?"disabled":""}>⬆️ 升级档位（${uc?(canWearAt(e,uc.to)?"→Lv"+uc.to+"｜"+(tierRate(e)*100).toFixed(0)+"%":"需"+(e.slot==="weapon"?"单项":"均")+"Lv"+uc.to+"🔒"):"已满档"}）</button>`
     +`<button onclick="hideEqMenu();punchEq(${ra})" ${(e.holes||0)>=EQ_HOLES_MAX||!canAfford(pc.mats,pc.gold)?"disabled":""}>🔨 打孔（${(e.holes||0)>=EQ_HOLES_MAX?"已满4孔":goldTxt(pc.gold)+"💰"}）</button>`
-    +(okWear?`<button onclick="hideEqMenu();equipIt(${ra})">⚔️ 穿戴</button>`:`<button disabled>⚔️ 穿戴（${wearNeedTxt(e)}）</button>`)
+    +(okWear?`<button onclick="hideEqMenu();equipIt(${ra})">⚔️ 穿戴</button>`:`<button disabled>⚔️ 穿戴（${wearTxtHero(e, eqHero)}）</button>`)
     +`<div class="sep"></div>`
     +`<button onclick="hideEqMenu();selSlot='${key}';renderPanel()" style="color:#5c5;border-color:#5c5">🎯 自动锻造设置（在下方详情行）</button>`
     +`<button onclick="hideEqMenu();toggleEqLock(${ra})" style="${e.lock?"color:#e55;border-color:#e55":"color:#8af;border-color:#8af"}">${e.lock?"🔓 解锁（恢复可出售/分解）":"🔒 锁定（防止出售/分解）"}</button>`;

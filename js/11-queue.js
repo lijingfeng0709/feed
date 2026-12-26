@@ -32,19 +32,26 @@ function tickQueue(dt) {
     lane.prog += dt*globalSpd()*(1+houseBonus(a.sk));
     const need = a.t;
     while (lane.prog >= need && lane.items.length && lane.items[0] === q) {
+      if (!doAction(a, q)) { lane.prog = 0; break; }
       lane.prog -= need;
-      doAction(a, q); q.n--;
-      if (a.sk && Math.random() < S.eff) { doAction(a, q); q.n--; }
+      q.n--;
+      if (q.n > 0 && a.sk && Math.random() < S.eff) {
+        if (doAction(a, q)) q.n--;
+      }
       if (q.n <= 0) { lane.items.shift(); lane.prog = 0; }
     }
   }
 }
 function doAction(a, q) {
   const inp = eqInp(a, q);
+  if (a.inp) {
+    for (const k in inp) { if (bagN(k) < inp[k]) return false; }
+  }
   for (const k in inp) take(k, inp[k]);
   if (a.out) { for (const k in a.out) addIt(k, a.out[k]); }
   if (a.gold) S.gold += a.gold;
   if (a.outEq) addEq(rollEq(a.outEq, q&&q.tier?q.tier:a.lv+10, q&&q.slot, 0));
   addXp(a.sk, a.xp);
+  return true;
 }
 

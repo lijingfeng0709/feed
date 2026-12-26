@@ -99,7 +99,7 @@ function renderPanel() {
       +`<select onchange="setAutoTrash('mode',+this.value)"><option value="0" ${AT.mode===0?"selected":""}>关闭</option><option value="1" ${AT.mode===1?"selected":""}>💰 自动出售</option><option value="2" ${AT.mode===2?"selected":""}>⚒️ 自动分解</option></select>`
       +`<span class="info">品质阈值：</span>`
       +`<select onchange="setAutoTrash('rare',+this.value)">${RARE_NAMES.map((n,i)=>`<option value="${i}" ${AT.rare===i?"selected":""}>${n}及以下</option>`).join("")}</select></div>`;
-    h += `<div class="row"><span class="name">🔍 搜索背包</span><input id="bagSearchIn" style="flex:1" placeholder="输入物品或装备名称（支持模糊匹配）…" value="${bagSearch}" oninput="bagSearch=this.value;renderBagSearchRes()"><button class="act sm" style="background:#e55" onclick="bagSearch='';renderPanel()">清空</button></div>`;
+    h += `<div class="row"><span class="name">🔍 搜索背包</span><input id="bagSearchIn" style="flex:1" placeholder="输入物品或装备名称（支持模糊匹配）…" value="${escHtml(bagSearch)}" oninput="bagSearch=this.value;renderBagSearchRes()"><button class="act sm" style="background:#e55" onclick="bagSearch='';renderPanel()">清空</button></div>`;
     h += bagSearchHTML();
     h += `<div class="pagenav"><button class="act sm" onclick="gotoPage(bagPage-1)">◀ 上一页</button><span>第 <input type="number" min="1" max="${MAX_PAGES}" value="${bagPage+1}" onchange="gotoPage((+this.value|0)-1)"> / ${MAX_PAGES} 页</span><button class="act sm" onclick="gotoPage(bagPage+1)">下一页 ▶</button><span class="info">已用 ${usedSlots()} 格</span><button class="act sm" onclick="gotoFirstUsed()">跳首件</button><button class="act sm" onclick="gotoFreeSlot()">跳空格</button><button class="act sm" style="background:#a6f" onclick="compactBag()">🧹 整理</button></div>`;
     h += `<div class="hint">💡 <b style="color:#8af">装备格右键</b>（手机长按）= 锻造/穿戴/锁定/自动锻造快捷菜单｜<b style="color:#5c5">🎯自动锻造仅限背包装备</b>｜🌈神器+品质格子带极光呼吸</div>`;
@@ -120,9 +120,9 @@ function renderPanel() {
     h += `</div>`;
     const selV = selSlot ? S.slotMap[selSlot] : null;
     if (selV && typeof selV === "object") {
-      const e = selV; const ok = canWear(e); const ra = e.uid;
+      const e = selV; const ok = canWearHero(e, eqHero); const ra = e.uid;
       h += `<div class="row"><span class="name r${e.rare}" title="${eqFullTitle(e)}">${eqNameFull(e)}</span><span class="info">【${RARE_NAMES[e.rare]}·${nameBandName(e.reqLv)}·Lv${e.reqLv}】${eqValStr(e)}｜宝石 ${(e.gems||[]).filter(Boolean).map((g)=>`${GEM_T[g.t].ic}Lv${g.l}`).join(" ")||"无"}/${e.holes||0}孔${e.lock?"｜<b style='color:#e55'>🔒已锁定</b>":""}</span>`
-        +`<button class="act sm" ${ok?"":"disabled"} onclick="equipIt(${ra})">${ok?"穿戴":wearNeedTxt(e)}</button>`
+        +`<button class="act sm" ${ok?"":"disabled"} onclick="equipIt(${ra})">${ok?"穿戴":wearTxtHero(e, eqHero)}</button>`
         +`<button class="act sm" style="background:${e.lock?"#e55":"#8af"}" onclick="toggleEqLock(${ra})">${e.lock?"🔓解锁":"🔒锁定"}</button>`
         +`<button class="act sm" style="background:#da5" ${e.lock?"disabled":""} onclick="sellEq(${ra})">💰出售 ${dnum(sellPriceEq(e))}</button>`
         +`<button class="act sm" style="background:#7a6" ${e.lock?"disabled":""} onclick="salvageEq(${ra})">⚒️分解${e.rare>=3?"（升阶材料）":""}</button></div>`;
@@ -320,15 +320,16 @@ function renderPanel() {
       if (e.lock) return;
       const ti = tierIdx(e.reqLv);
       if (ti >= LV_TIERS.length-1) return;
-      const k = e.fam+"|"+e.reqLv+"|"+e.rare;
+      const k = e.fam+"|"+e.slot+"|"+e.reqLv+"|"+e.rare;
       if (!groups[k]) groups[k] = [];
       groups[k].push(e);
     });
     const gList = Object.entries(groups).filter(([k,v])=>v.length>=4);
-    h += `<div class="row" style="background:#241a33"><span class="name" style="color:#a6f">🗡️ 装备合成</span><span class="info">4件同品质+档次 → 1件下一档（可合成至Lv500）</span>`
+    h += `<div class="row" style="background:#241a33"><span class="name" style="color:#a6f">🗡️ 装备合成</span><span class="info">4件同部位+品质+档次 → 1件下一档（可合成至Lv500）</span>`
       +`<select id="cmbEq" onchange="updCmbEqN()">${gList.length?gList.map(([k,v])=>{
-        const [fam,req,rare] = k.split("|");
-        return `<option value="${k}" data-n="${Math.floor(v.length/4)}">${RARE_NAMES[+rare]}·Lv${req}档 ×${v.length}（→Lv${LV_TIERS[tierIdx(+req)+1]}）</option>`;
+        const [fam,slot,req,rare] = k.split("|");
+        const sObj = SLOTS.find((s)=>s.id===slot);
+        return `<option value="${k}" data-n="${Math.floor(v.length/4)}">${sObj?sObj.ic+sObj.n+"·":""}${RARE_NAMES[+rare]}·Lv${req}档 ×${v.length}（→Lv${LV_TIERS[tierIdx(+req)+1]}）</option>`;
       }).join(""):`<option value="">（没有可合成的装备组合）</option>`}</select>`
       +`<span class="info">数量</span><input type="number" id="cmbEqN" min="1" value="${gList.length?Math.floor(gList[0][1].length/4):1}" style="width:60px">`
       +`<button class="act sm" style="background:#a6f" ${gList.length?"":"disabled"} onclick="combineEquip($('cmbEq').value, +($('cmbEqN').value||1))">合成</button></div>`;
@@ -439,14 +440,14 @@ function renderPanel() {
     h += `<div class="row pnRow" style="flex-direction:column;align-items:stretch">`
       +`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">`
       +`<span class="name">🪪 玩家名字</span>`
-      +`<span class="info">槽1：<b style="color:#ffd479">${MY_PN[1]||"未设置"}</b>｜槽2：<b style="color:#ffd479">${MY_PN[2]||"未设置"}</b>｜槽3：<b style="color:#ffd479">${MY_PN[3]||"未设置"}</b></span>`
+      +`<span class="info">槽1：<b style="color:#ffd479">${escHtml(MY_PN[1]||"未设置")}</b>｜槽2：<b style="color:#ffd479">${escHtml(MY_PN[2]||"未设置")}</b>｜槽3：<b style="color:#ffd479">${escHtml(MY_PN[3]||"未设置")}</b></span>`
       +`</div>`
       +`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px">`
       +`<span class="info">✏️ 修改<b>当前槽${curSlot}</b>的名字：</span><input id="pnNew" placeholder="新名字（2~10字符，全服唯一）" maxlength="10" style="min-width:150px">`
       +`<button class="act sm" style="background:#a6f" ${CUR==="guest"?"disabled":""} onclick="doRename()">确认修改</button>`
       +`</div>`
       +`<div class="info" style="margin-top:3px">排行榜与玩家市场显示玩家名字｜每个存档槽独立命名（互不相同的名字）｜<b style="color:#f80">每天每槽限改1次</b>（服务端强制）｜游客不可设置${CUR==="guest"?"（当前为游客模式）":""}</div></div>`;
-    h += `<div class="hint">当前账号：<b style="color:#ffd479">${CUR==="guest"?"游客":CUR}</b>（存档槽 <b style="color:#8af">${curSlot}</b>/3）${isAdmin()?' <span class="adminTag">👑管理员</span>':""}｜云端：<b class="${CLOUD_ON()?"cloudOk":"cloudNo"}">${CLOUD_ON()?"已连接":"未连接"}</b>｜<b style="color:#8af">单点登录：同账号他处登录时本机自动下线</b>｜🤝玩家市场/🏆排行榜需注册账号</div>`
+    h += `<div class="hint">当前账号：<b style="color:#ffd479">${CUR==="guest"?"游客":escHtml(CUR)}</b>（存档槽 <b style="color:#8af">${curSlot}</b>/3）${isAdmin()?' <span class="adminTag">👑管理员</span>':""}｜云端：<b class="${CLOUD_ON()?"cloudOk":"cloudNo"}">${CLOUD_ON()?"已连接":"未连接"}</b>｜<b style="color:#8af">单点登录：同账号他处登录时本机自动下线</b>｜🤝玩家市场/🏆排行榜需注册账号</div>`
       +`<div class="row"><span class="name">📂 重新选择存档槽（含🗑️删除存档）</span><button class="act sm" style="background:#8af" onclick="saveGame();showSlotPicker()">打开存档选择页</button></div>`
       +`<div class="row"><span class="name">☁️ 立即同步云端（当前槽）</span><button class="act sm" ${CUR==="guest"||!CLOUD_ON()?"disabled":""} onclick="cloudSave()">上传</button></div>`
       +`<div class="row"><span class="name">🤝 立即领取市场收益</span><button class="act sm" style="background:#5cf" ${CUR==="guest"||!CLOUD_ON()?"disabled":""} onclick="claimMarket()">领取</button></div>`
@@ -455,9 +456,10 @@ function renderPanel() {
       +`<div class="row"><span class="name">💾 导出存档（当前槽）</span><button class="act sm" onclick="exportSave()">导出</button></div>`
       +`<div class="row"><span class="name">📂 导入存档</span><button class="act sm" style="background:#a6f" onclick="document.getElementById('saveFile').click()">导入</button></div>`;
     Object.keys(A).forEach((u)=>{
-      h += `<div class="row"><span class="name">${u}${(u===CUR&&isAdmin())?' <span class="adminTag">👑</span>':""}</span><span class="info">${new Date(A[u].created).toLocaleDateString()}${u===CUR?"｜✅ 当前":""}</span>`
-        +(u===CUR?"":`<button class="act sm" onclick="switchAcc('${u}')">切换</button>`)
-        +`<button class="act sm" style="background:#e55" onclick="delAcc('${u}')">删除</button></div>`;
+      const eu = escHtml(u), jsu = escHtml(JSON.stringify(u));
+      h += `<div class="row"><span class="name">${eu}${(u===CUR&&isAdmin())?' <span class="adminTag">👑</span>':""}</span><span class="info">${new Date(A[u].created).toLocaleDateString()}${u===CUR?"｜✅ 当前":""}</span>`
+        +(u===CUR?"":`<button class="act sm" onclick="switchAcc(${jsu})">切换</button>`)
+        +`<button class="act sm" style="background:#e55" onclick="delAcc(${jsu})">删除</button></div>`;
     });
   }
   else if (tab === T_ADMIN && isAdmin()) {
@@ -494,16 +496,16 @@ function renderPanel() {
     }
     h += `<div class="hint" style="color:#f88;margin-top:8px">━━━━━ ⏪ 账号回档（恢复到约一天前，含全部存档槽）━━━━━</div>`
       +`<div class="row" style="background:#2a1515;border:1px solid #e55"><span class="name" style="color:#f88">⏪ 指定账号回档</span>`
-      +`<input id="rbUser" placeholder="账号名" value="${RB?RB.name:''}" style="min-width:120px">`
+      +`<input id="rbUser" placeholder="账号名" value="${RB?escHtml(RB.name):''}" style="min-width:120px">`
       +`<button class="act sm" style="background:#e55" onclick="queryBackup()">查询回档点</button>`
       +`<span class="info">云端每6小时自动快照（保留3天）｜⭐=最接近24小时前｜回档后对方强制下线</span></div>`;
     if (RB) {
       if (!RB.list.length) {
-        h += `<div class="hint">账号「${RB.name}」暂无云端备份（需该账号更新后至少在线保存过一次）</div>`;
+        h += `<div class="hint">账号「${escHtml(RB.name)}」暂无云端备份（需该账号更新后至少在线保存过一次）</div>`;
       } else {
         let best = null, bestDiff = Infinity;
         RB.list.forEach((b)=>{ const d = Math.abs((Date.now()-new Date(b.created_at))/3600000 - 24); if (d < bestDiff) { bestDiff = d; best = b.created_at; } });
-        h += `<div class="hint">账号「${RB.name}」共 ${RB.list.length} 个备份点：</div>`;
+        h += `<div class="hint">账号「${escHtml(RB.name)}」共 ${RB.list.length} 个备份点：</div>`;
         RB.list.forEach((b)=>{
           const ageH = ((Date.now()-new Date(b.created_at))/3600000).toFixed(1);
           const rec = b.created_at === best;

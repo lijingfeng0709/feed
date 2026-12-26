@@ -51,13 +51,27 @@ function mkBuy(id, n) {
   const m = MK[id];
   const avail = mkAvail(id);
   if (n > avail) { alert(`❌ 市场库存不足！\n\n「${IT[id].n}」当前仅有 ${avail} 个卖单，无法购买 ${n} 个。`); return; }
-  let got = 0, cost = 0;
-  while (n > 0 && m.sell.length) { const o = m.sell[0]; const t = Math.min(n,o.q); cost += o.p*t; got += t; o.q -= t; n -= t; if (!o.q) m.sell.shift(); }
+  let want = n, got = 0, cost = 0;
+  for (let idx = 0; idx < m.sell.length && want > 0; idx++) {
+    const o = m.sell[idx], t = Math.min(want, o.q);
+    cost += o.p * t; got += t; want -= t;
+  }
   if (!got) { alert("市场暂无卖单"); return; }
-  if (S.gold < cost) { alert(`❌ 金币不足！\n\n需要 ${dcomma(cost)}💰，当前仅有 ${dcomma(S.gold)}💰。`); m.sell.unshift({p:Math.floor(cost/got), q:got}); return; }
-  S.gold -= cost;
-  for (let i = 0; i < got; i++) { if (!addIt(id,1)) { got = i; break; } }
-  log(`🛒 买入 ${IT[id].n}×${got}，花 ${dnum(cost)}💰`);
+  if (S.gold < cost) { alert(`❌ 金币不足！\n\n需要 ${dcomma(cost)}💰，当前仅有 ${dcomma(S.gold)}💰。`); return; }
+  let added = 0;
+  for (let i = 0; i < got; i++) {
+    if (!addIt(id, 1)) break;
+    added++;
+  }
+  if (!added) { alert("🎒 背包已满，无法购买！"); return; }
+  let rem = added, paid = 0;
+  while (rem > 0 && m.sell.length) {
+    const o = m.sell[0], t = Math.min(rem, o.q);
+    paid += o.p * t; o.q -= t; rem -= t;
+    if (!o.q) m.sell.shift();
+  }
+  S.gold -= paid;
+  log(`🛒 买入 ${IT[id].n}×${added}，花 ${dnum(paid)}💰${added < got ? "（背包已满，部分未买）" : ""}`);
   renderPanel();
 }
 function mkSell(id, n) {

@@ -44,8 +44,7 @@ function autoForgeTick() {
       if (Math.random() < qualRate(e.rare)) {
         const oldR = e.rare; e.rare++;
         const ratio = RARE_MULT[e.rare]/RARE_MULT[oldR];
-        ["atk","hp","def","eva"].forEach((k)=>{ if (e[k]) e[k] = Math.floor(e[k]*ratio); });
-        applyGloveBonus(e);
+        scaleEqStats(e, ratio);
         refreshEqName(e);
         rollSpecials(e);
         log(`🎯 自动升阶成功 → 【${RARE_NAMES[e.rare]}】${eqName(e)}`);
@@ -55,22 +54,17 @@ function autoForgeTick() {
     if (e.reqLv < t.tier) {
       const c = upgCfg(e);
       if (!c) return stop(`已达最高档次 Lv${EQ_MAX_LV}`);
-      if (!canWearAt(e, c.to)) return stop(`下一档 Lv${c.to} 超过穿戴要求（需 ${e.slot==="weapon"?"单项战斗":"战斗均"}Lv≥${c.to}，当前 ${tierWearLv(e)}）`);
       if (c.to > t.tier) {
         /* 下一档超过目标档：视为完成 */
       } else {
+        if (!canWearAt(e, c.to)) return stop(`下一档 Lv${c.to} 超过穿戴要求（需 ${e.slot==="weapon"?"单项战斗":"战斗均"}Lv≥${c.to}，当前 ${tierWearLv(e)}）`);
         if (!canAfford(c.mats, c.gold)) return stop(`升级材料不足（需 ${matStr(c.mats)}＋${goldTxt(c.gold)}💰）`);
         payCost(c.mats, c.gold);
         addXp("enh", 100+tierIdx(e.reqLv)*80);
         if (Math.random() < tierRate(e)) {
           const ratio = tierFactor(c.to)/tierFactor(e.reqLv);
-          ["atk","hp","def","eva"].forEach((k)=>{ if (e[k]) e[k] = Math.floor(e[k]*ratio); });
-          if (e.aspd) e.aspd = Math.min(cfg("aspdMax"), Math.floor(e.aspd*ratio));
-          if (e.crit) e.crit = Math.min(cfg("critMax"), Math.floor(e.crit*ratio));
-          if (e.critDmg) e.critDmg = Math.min(cfg("critDmgMax"), Math.floor(e.critDmg*ratio));
-          if (e.ls) e.ls = Math.min(cfg("lsMax"), Math.floor(e.ls*ratio));
           e.reqLv = c.to;
-          applyGloveBonus(e);
+          scaleEqStats(e, ratio);
           refreshEqName(e);
           log(`🎯 自动升级成功 → ${eqName(e)}（Lv${e.reqLv}档）`);
         } else log(`🎯 自动升级失败（成功率 ${(tierRate(e)*100).toFixed(0)}%）`);

@@ -432,8 +432,13 @@ function upTier(ref) {
   const e = getEq(ref); if (!e) return;
   const c = upgCfg(e);
   if (!c) { log(`已达最高档次 Lv${EQ_MAX_LV}，无法再升级`); return; }
-  if (!canWearHero({ slot: e.slot, reqLv: c.to }, eqHero)) {
-    log(`❌ 无法升级：下一档 Lv${c.to} 超过穿戴要求（${heroDef(eqHero).n}：${e.slot==="weapon"?"需单项战斗":"需"}Lv≥${c.to}，当前 ${eqHero === 0 ? tierWearLv(e) : (heroAt(eqHero) ? heroAt(eqHero).lv : 1)}）——先提升等级`);
+  let heroIdx = 0;
+  if (typeof ref === "string") {
+    if (ref.startsWith("w:")) heroIdx = 0;
+    else { const hm = ref.match(/^h(\d+):/); if (hm) heroIdx = +hm[1]; }
+  }
+  if (!canWearHero({ slot: e.slot, reqLv: c.to }, heroIdx)) {
+    log(`❌ 无法升级：下一档 Lv${c.to} 超过穿戴要求（${heroDef(heroIdx).n}：${e.slot==="weapon"?"需单项战斗":"需"}Lv≥${c.to}，当前 ${heroIdx === 0 ? tierWearLv(e) : (heroAt(heroIdx) ? heroAt(heroIdx).lv : 1)}）——先提升等级`);
     return;
   }
   const lack = lackOf(c.mats, c.gold);
@@ -494,23 +499,33 @@ function toggleEqLock(eqUid) {
 function combineEquip(key, n) {
   n = Math.max(1, n|0);
   let done = 0;
+  const parts = key.split("|");
+  const hasSlot = parts.length >= 4;
   for (let i = 0; i < n; i++) {
-    const list = bagEquips().filter(({e})=> !e.lock && (e.fam+"|"+e.reqLv+"|"+e.rare) === key && tierIdx(e.reqLv) < LV_TIERS.length-1).slice(0,4);
+    const list = bagEquips().filter(({e})=> !e.lock && ((hasSlot ? (e.fam+"|"+e.slot+"|"+e.reqLv+"|"+e.rare) : (e.fam+"|"+e.reqLv+"|"+e.rare)) === key) && tierIdx(e.reqLv) < LV_TIERS.length-1).slice(0,4);
     if (list.length < 4) break;
     const keep = list[0].e;
     const ti = tierIdx(keep.reqLv);
     const next = LV_TIERS[ti+1];
     const ratio = tierFactor(next)/tierFactor(keep.reqLv);
+    /* 先删除其余 3 件以腾出背包空间，再退回 4 件装备上镶嵌的宝石 */
+    const retGems = [];
+    list.forEach(({e: item})=>{
+      (item.gems||[]).forEach((g)=>{ if (g) retGems.push(`gem_${g.t}_${g.l}`); });
+    });
+    list.slice(1).forEach(({key:k3})=>{ delete S.slotMap[k3]; if (selSlot===k3) selSlot = null; });
+    retGems.forEach((gid)=>{ addIt(gid, 1); });
     keep.reqLv = next;
     scaleEqStats(keep, ratio);
     keep.holes = 0; keep.gems = [];
     refreshEqName(keep);
-    list.slice(1).forEach(({key:k3})=>{ delete S.slotMap[k3]; if (selSlot===k3) selSlot = null; });
     done++;
   }
   if (done) {
-    const [fam,req,rare] = key.split("|");
-    log(`🔮 装备合成 ×${done}：${RARE_NAMES[+rare]}·Lv${req}档 → Lv${LV_TIERS[tierIdx(+req)+1]}档（品质/强化保留）`);
+    const req = hasSlot ? parts[2] : parts[1];
+    const rare = hasSlot ? parts[3] : parts[2];
+    const slotTxt = hasSlot && SLOTS.find((s)=>s.id===parts[1]) ? SLOTS.find((s)=>s.id===parts[1]).n + "·" : "";
+    log(`🔮 装备合成 ×${done}：${slotTxt}${RARE_NAMES[+rare]}·Lv${req}档 → Lv${LV_TIERS[tierIdx(+req)+1]}档（品质/强化保留，已镶嵌宝石已退回背包）`);
   } else log("装备合成失败：数量不足（4件起，锁定装备不参与）");
   renderPanel();
 }

@@ -36,7 +36,7 @@ function P(i) {
     baseDef = 5 + lv("def") * 2 + (A.def || 0);
     baseHp = 50 + Math.floor(Math.pow(lv("hp"), 1.6) * 6) + (A.hp || 0);
     eva = (10 + (A.def || 0)) * (1 + lv("eva") * 0.01 + (A.eva || 0) * 0.005);
-    maxMp = 20 + lv("mag") * 5;
+    maxMp = 20 + lv("mag") * 5 + (A.mp || 0);
   } else {
     const b = hd.base(lvl);
     pow = b.pow + (A.atk || 0);
@@ -46,7 +46,7 @@ function P(i) {
     baseDef = b.def + (A.def || 0);
     baseHp = b.hp + (A.hp || 0);
     eva = 10 + (A.eva || 0) + b.acc * 0.15;
-    maxMp = 20 + b.mag * 2;
+    maxMp = 20 + b.mag * 2 + (A.mp || 0);
   }
 
   /* 4. 内丹 / 翅膀：账号级乘算（对全队生效） */
@@ -87,6 +87,7 @@ function P(i) {
     "allres","absorb","healShield","undying","healBoost","actSpd","taunt","dispel","mastery","resistPush","debuffRed",
     "eFire","eIce","eThunder","ePoison","eShadow","eHoly"];
   for (const k of KEYS) out[k] = cap(k, A[k] || 0);
+  out.hitPct = cap("hitPct", (A.hitPct || 0) + (A.hit || 0));
   out.regen = cap("regen", (A.regen || 0) + (buff.regen || 0));   /* 祭司光环：回血加成（面板单位 0.1%） */
   /* 职业元素亲和：带有元素的职业自带 30% 本元素增伤（对同属性敌人再放大） */
   if (hd && hd.elem >= 0) out[elemKey(hd.elem)] = cap(elemKey(hd.elem), (out[elemKey(hd.elem)] || 0) + 30);
@@ -119,6 +120,7 @@ function elemBonus(p, me) {
   return s;
 }
 function dmgReduce(def, atk) {
+  if (atk + def <= 0) return 0.40;
   const ratio = def/(atk+def);
   return Math.min(0.85, 0.40 + ratio*0.45);
 }
@@ -132,8 +134,10 @@ function gemTotals(i) {
   return o;
 }
 const hitRate = (a,e) => {
-  const raw = Math.pow(a,1.4)/(Math.pow(a,1.4)+Math.pow(e,1.4));
   const lo = Math.max(cfg("hitFloor")/100, 1 - cfg("evCapPct")/100);
+  if (e <= 0) return 1;
+  if (a <= 0) return lo;
+  const raw = Math.pow(a,1.4)/(Math.pow(a,1.4)+Math.pow(e,1.4));
   return Math.max(lo, Math.min(1, raw));
 };
 /* 面板属性文本化（属性总览页 / 装备提示共用） */

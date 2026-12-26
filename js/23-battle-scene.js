@@ -256,17 +256,19 @@ function bsStep(now) {
   each(p.hDmg, (i, v) => {
     const st = (BS.party.find((x) => x.idx === i) || {}).st;
     if (st) st.atk = 1;
+    f.hurt = 1;
     bsHitFx("hero", v, !!p.hCrit[i], i);
     p.hCrit[i] = false;
   });
   each(p.hMiss, (i) => { const x = BS.party.find((q) => q.idx === i); if (x) x.st.atk = 1; bsMissFx("hero", i); });
   each(p.fDmg, (i, v) => {
     const x = BS.party.find((q) => q.idx === i);
-    if (x) { x.st.atk = 1; x.st.hurt = 1; }
+    f.atk = 1;
+    if (x) x.st.hurt = 1;
     bsHitFx("foe", v, false, i);
     BS.shake = Math.min(9, BS.shake + 3.5);
   });
-  each(p.fMiss, (i) => { const x = BS.party.find((q) => q.idx === i); if (x) { x.st.atk = 1; } bsMissFx("foe", i); });
+  each(p.fMiss, (i) => { f.atk = 1; bsMissFx("foe", i); });
   each(p.heal, (i, v) => { bsText("hero", "+" + bsNum(v), "#6fe3a8", 13, false, i); });
   each(p.revives, (i) => {
     BS.flash = 0.3;

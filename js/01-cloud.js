@@ -37,12 +37,13 @@ async function cloudSetSid() {
 }
 async function cloudCheckSid() {
   if (!CLOUD_ON() || !SID || !LOGGED_IN || CUR === "guest") return;
+  const snapSid = SID, snapCur = CUR;
   try {
     const id = await cloudUid();
-    if (!id) return;
+    if (!id || !LOGGED_IN || SID !== snapSid || CUR !== snapCur) return;
     const { data, error } = await sb.from("logins").select("sid").eq("id", id).maybeSingle();
-    if (error || !data) return;
-    if (data.sid !== SID) {
+    if (error || !data || !LOGGED_IN || SID !== snapSid || CUR !== snapCur) return;
+    if (data.sid !== snapSid) {
       SID = null;
       alert("⚠️ 您的账号已在其他设备登录，本设备已强制下线！");
       logout();
@@ -224,26 +225,29 @@ function tryLbRefresh(force) {
 
 async function cloudSave() {
   if (!CLOUD_ON() || CUR === "guest" || !LOGIN_UID) return;
-  const id = await cloudUid();
-  // 会话与登录账号不一致时绝不上传，否则会把当前账号的进度写进上一个账号的 saves 行
-  if (!id || id !== LOGIN_UID) {
-    log("⚠️ 云端身份与当前账号不一致，已跳过本次同步（防止串档）");
-    return;
-  }
-  const raw = localStorage.getItem(saveKeyOf(CUR, curSlot));
+  const snapCur = CUR, snapSlot = curSlot, snapUid = LOGIN_UID;
+  const raw = localStorage.getItem(saveKeyOf(snapCur, snapSlot)) || ((typeof BOOT_SAVE === "string" && BOOT_SAVE) ? BOOT_SAVE : "");
   if (!raw) return;
   let parsed = null;
   try { parsed = JSON.parse(raw); } catch (e) { return; }
   const bareS = unwrapSlot(parsed && parsed.S ? parsed.S : parsed);
   if (!bareS || !bareS.skills) return;
+  const id = await cloudUid();
+  if (!LOGGED_IN || CUR !== snapCur || curSlot !== snapSlot || LOGIN_UID !== snapUid) return;
+  // 会话与登录账号不一致时绝不上传，否则会把当前账号的进度写进上一个账号的 saves 行
+  if (!id || id !== snapUid) {
+    log("⚠️ 云端身份与当前账号不一致，已跳过本次同步（防止串档）");
+    return;
+  }
   let doc = { slots: {} };
   let cloudReadOK = false;
   try {
     const { data, error } = await sb.from("saves").select("name,data").eq("id", id).maybeSingle();
+    if (!LOGGED_IN || CUR !== snapCur || curSlot !== snapSlot || LOGIN_UID !== snapUid) return;
     if (!error) {
       // ★ 归属校验：同一 uid 的云端行若属于另一个用户名，说明会话/缓存串了，绝不上传覆盖
-      if (data && data.name && CUR && String(data.name).trim().toLowerCase() !== String(CUR).trim().toLowerCase()) {
-        log(`⚠️ 云端存档归属「${data.name}」与当前账号「${CUR}」不一致，已跳过本次同步（防止串档）`);
+      if (data && data.name && snapCur && String(data.name).trim().toLowerCase() !== String(snapCur).trim().toLowerCase()) {
+        log(`⚠️ 云端存档归属「${data.name}」与当前账号「${snapCur}」不一致，已跳过本次同步（防止串档）`);
         return;
       }
       cloudReadOK = true;   // 空档（data=null）也算读取成功
@@ -261,9 +265,9 @@ async function cloudSave() {
   }
   /* ★ 连同全局装备 uid 一起上传：旧版只传 S，云端回读后 uid 归 1，会让新掉落与旧装备 uid 撞车，
      表现为升级/分解/穿戴作用到另一件装备上（玩家感知为“存档串了”） */
-  doc.slots[curSlot] = { S: bareS, uid: Math.max(1, Math.floor(Math.max(uid || 1, (parsed && parsed.uid) || 1))) };
+  doc.slots[snapSlot] = { S: bareS, uid: Math.max(1, Math.floor(Math.max(uid || 1, (parsed && parsed.uid) || 1))) };
   if (spd10Unlocked()) doc.spd10 = 1;   // 账号级：放在 data 顶层，不属于任何存档槽
-  const { error } = await sb.from("saves").upsert({ id, name: CUR, data: doc, version: 1 });
+  const { error } = await sb.from("saves").upsert({ id, name: snapCur, data: doc, version: 1 });
   if (error) sbErr(error);
   else {
     log("☁️ 存档已同步到云端（槽" + curSlot + "）");
@@ -429,7 +433,7 @@ function resetSlot() {
   if (!confirm(`确认清空当前存档槽（槽${curSlot}）并重新开始？\n\n云端该槽也会被覆盖为新档，不可恢复！\n⚠️ 注意：排行榜的累计成绩保留在云端榜单中，不会随清档消失。`)) return;
   localStorage.removeItem(saveKeyOf(CUR, curSlot));
   if (curSlot === 1) localStorage.removeItem(saveKeyOf(CUR));
-  newGameState(); giveStarterGear(); refreshTasks(true); saveGame(); render();
+  newGameState(); giveStarterGear(); refreshTasks(true); saveGame._t = 0; saveGame(); render();
   log(`🗑️ 存档槽 ${curSlot} 已重置，重新开始`);
 }
 

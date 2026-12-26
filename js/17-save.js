@@ -244,12 +244,14 @@ async function offline() {
   __pCacheOn = true;         /* P() 面板缓存：离线期间只有升级会变属性 */
   __pCacheReset();
   let left = el, it = 0;
+  SIM_NOW = Date.now() - el * 1000;
   const totalSteps = Math.max(1, Math.min(30000, Math.ceil(el / 2)));
   showOfflineProgress(realEl, 0);
   let ts = __offNow();
   try {
     while (left > 0 && it < 30000) {
       const dt = Math.min(2, left);
+      SIM_NOW += dt * 1000;
       simCore(dt);
       left -= dt; it++;
       if ((it & 15) === 0) {
@@ -257,6 +259,7 @@ async function offline() {
         if (tn - ts >= 40) {
           showOfflineProgress(realEl, it / totalSteps);
           await new Promise((r) => setTimeout(r, 0));
+          if (!LOGGED_IN || !S) return;
           ts = __offNow();
         }
       }

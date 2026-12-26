@@ -71,10 +71,11 @@ async function adCharge(kind) {
   if (amt <= 0) { log("⚠️ 请输入有效的充值数量"); return; }
   let doc = AD_ACC.data;
   if (!doc.slots) doc = { slots: doc.S ? { 1: unwrapSlot(doc.S) } : {} };
-  if (!doc.slots[1]) doc.slots[1] = { gold:0, bell:0, skills:{}, lanes:[], bag:{}, slotMap:{}, eq:{}, kills:{}, tasks:[], houses:{}, perks:{q:0,off:0,mk:0}, neidan:{lv:0,xp:0}, wing:{stage:0}, pots:[null,null,null,null,null], lastTick:Date.now() };
+  if (!doc.slots[1]) doc.slots[1] = { gold:0, bell:0, skills:{}, lanes:defLanes(), bag:{}, slotMap:{}, eq:{}, kills:{}, tasks:[], houses:{}, perks:{q:0,off:0,mk:0}, neidan:{lv:0,xp:0}, wing:{stage:0}, pots:[null,null,null,null,null], lastTick:Date.now() };
   const sd1 = doc.slots[1];
   const s1 = unwrapSlot(sd1) || sd1;
   s1[kind] = Math.max(0, (s1[kind]||0)) + amt;
+  s1.lastTick = Date.now();
   doc.slots[1] = (sd1 && sd1.S) ? Object.assign({}, sd1, { S: s1 }) : s1;   // 保留 uid 等外层字段
   log("⏳ 正在写入云端…");
   const { error } = await sb.from("saves").upsert({ id: AD_ACC.id, name: AD_ACC.name, data: doc, version: 1 });
@@ -112,6 +113,7 @@ async function adGrantEq() {
     if (!d.slotMap[k]) { d.slotMap[k] = e; placed = true; break outer; }
   }
   if (!placed) { log("❌ 对方背包已满，无法发放"); return; }
+  d.lastTick = Date.now();
   doc.slots[1] = { S: d, uid: nextUid };   // 写回 uid 计数，避免对方下次掉落从 1 重号
   log("⏳ 正在发放装备到云端…");
   const { error } = await sb.from("saves").upsert({ id: AD_ACC.id, name: AD_ACC.name, data: doc, version: 1 });

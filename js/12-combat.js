@@ -111,8 +111,8 @@ function tickPots(dt) {
 /* ---------- 主循环 ---------- */
 function tickCombat(dt) {
   const cl = combatLane(); if (!cl) return;
-  const q = cl.items[0];
-  const m = curMon();
+  let q = cl.items[0];
+  let m = curMon();
   const team = activeTeam();
 
   /* 血上限钳制 + 护盾 / 濒死冷却回充 */
@@ -144,10 +144,10 @@ function tickCombat(dt) {
   /* 队伍全灭 = 死亡（无尽不掉层，原地复活 / 普通 30 秒复活） */
   if (allDown()) {
     if (S.deadUntil > 0) return;
-    S.deadUntil = Date.now()+RESPAWN_TIME*1000; S.hp = 0; S.mp = 0;
+    S.deadUntil = simNow()+RESPAWN_TIME*1000; S.hp = 0; S.mp = 0;
     if (S.endless) {
       /* 死亡不再掉落层数，原地复活后继续挑战当前层 */
-      S.floorStart = Date.now();
+      S.floorStart = simNow();
       log(`💀 小队在无尽 ${S.floor} 层被 ${m.n} 全灭！${RESPAWN_TIME}秒后原地复活，层数保持不变（不掉层）`);
     } else { log(`💀 小队被 ${m.n} 全灭！${RESPAWN_TIME}秒后复活…`); }
     S.monHp = curMon().hp;
@@ -163,10 +163,10 @@ function tickCombat(dt) {
 
   /* 无尽限时（超时不再掉层：原地重置本层挑战，楼层保持不变） */
   if (S.endless) {
-    if (!S.floorStart) S.floorStart = Date.now();
-    if (Date.now() - S.floorStart > FLOOR_LIMIT*1000) {
+    if (!S.floorStart) S.floorStart = simNow();
+    if (simNow() - S.floorStart > FLOOR_LIMIT*1000) {
       /* 超时不再自动降 5 层：楼层保持不变，仅重置本层怪物与计时，原地重新挑战 */
-      S.floorStart = Date.now();
+      S.floorStart = simNow();
       S.monHp = endlessMon(S.floor).hp;
       for (const i of team) { const h = heroAt(i); if (h) h.ab = 0; }
       monCd = 1.0; monSkillCd = MON_SKILL_CD;
@@ -193,16 +193,21 @@ function tickCombat(dt) {
     h.deadT = 0;
     h.ab += abSpeed(p) * dt;
     let guard = 0;
-    while (h.ab >= AB_MAX && guard++ < 8 && S.monHp > 0) {
+    while (h.ab >= AB_MAX && guard++ < 8 && S.monHp > 0 && q) {
       h.ab -= AB_MAX;
-      heroAct(i, p, m, q, cl);
+      if (heroAct(i, p, m, q, cl)) {
+        q = cl.items[0];
+        m = curMon();
+        if (!q) return;
+        break;
+      }
     }
-    if (S.monHp <= 0) break;
+    if (S.monHp <= 0 || !q) break;
   }
 
   /* ---- 怪物行动 ---- */
   monCd -= dt;
-  if (monCd <= 0 && S.monHp > 0) {
+  if (monCd <= 0 && S.monHp > 0 && q) {
     monCd = 1.8;
     if (!(S.buffInvMin > 0)) {
       const ti = pickTarget();
@@ -217,7 +222,12 @@ function tickCombat(dt) {
             const back = Math.max(1, Math.floor(md*(tp.thorns/100)));
             S.monHp -= back;
             bfx("thorns", back, ti);
-            if (S.monHp <= 0) killMon(m, q, cl);
+            if (S.monHp <= 0) {
+              killMon(m, q, cl);
+              q = cl.items[0];
+              m = curMon();
+              if (!q) return;
+            }
           }
         } else bfx("foeMiss", 0, ti);
       }
@@ -272,7 +282,7 @@ function heroAct(i, p, m, q, cl) {
   }
   const myAcc = (style === "melee" ? p.acc : style === "ranged" ? p.rng : p.mag) * (1 + (p.hitPct || 0)/100);
   /* 怒气满：本次行动直接改为团队奥义（保证一定放得出来，不会被抢杀吞掉） */
-  if (S.teamRage >= 100 && S.monHp > 0) { castTeamUlt(m, q, cl); return; }
+  if (S.teamRage >= 100 && S.monHp > 0) { return castTeamUlt(m, q, cl); }
   const mEvRaw = style === "melee"
     ? (i === 0 && S.eq.weapon ? (S.eq.weapon.dmgT === "slash" ? m.evS : S.eq.weapon.dmgT === "blunt" ? m.evB : m.evT) : m.evT)
     : style === "ranged" ? m.evR : m.evM;
@@ -304,7 +314,8 @@ function heroAct(i, p, m, q, cl) {
   if (crit && total > m.hp*0.5 && !S.endless) log(`💥 ${hd.n} 暴击！造成 ${dcomma(total)} 伤害（暴伤 ${dpct(cdm)}%）`);
   /* 吸血 */
   if (p.ls > 0) healHero(i, Math.max(1, Math.floor(p.maxHp*p.ls/100)), true);
-  if (S.monHp <= 0) killMon(m, q, cl);
+  if (S.monHp <= 0) { killMon(m, q, cl); return true; }
+  return false;
 }
 
 /* ---------- 团队奥义：全队合击 + 职业特效 ---------- */
@@ -343,7 +354,8 @@ function castTeamUlt(m, q, cl) {
     lastUltLog = Date.now();
     log(`🔥 团队奥义发动！${parts.join("＋")} 合击造成 ${dcomma(dmg)} 伤害`);
   }
-  if (S.monHp <= 0) killMon(m, q, cl);
+  if (S.monHp <= 0) { killMon(m, q, cl); return true; }
+  return false;
 }
 
 /* ---------- 掉落 ---------- */
@@ -414,7 +426,8 @@ function killMon(m, q, lane) {
   /* 战利：金币与经验按主将战利属性放大 */
   const lk = 1 + (p.loot||0)/100;
   const xpG = Math.floor(m.xp*lk);
-  S.gold += Math.floor(m.gold*lk); q.n--;
+  S.gold += Math.floor(m.gold*lk);
+  if (q && q.n > 0) q.n--;
   bfx("kill");
   const st = S.style;
   if (st === "melee") { addXp("acc", xpG*0.5); addXp("pow", xpG*0.5); }
@@ -428,11 +441,17 @@ function killMon(m, q, lane) {
     const n = m.i >= 90 ? 3 : 1;
     if (addIt("yaoDan", n)) log(`🧿 ${m.n} 掉落妖丹×${n}（内丹材料 +${n}经验）`);
   }
+  const finishQ = () => {
+    if (q && q.n <= 0 && lane && Array.isArray(lane.items)) {
+      const idx = lane.items.indexOf(q);
+      if (idx >= 0) lane.items.splice(idx, 1);
+    }
+  };
   if (S.endless) {
     dropRareMat(S.floor);
     S.floorKills[S.floor] = (S.floorKills[S.floor]||0)+1;
     if (S.floor > (S.lifeBest||0)) S.lifeBest = S.floor;
-    S.floorStart = Date.now();
+    S.floorStart = simNow();
     const nextF = S.floor + 1;                       /* 通关即解锁下一层（与是否自动前进无关） */
     if (nextF > (S.bestFloor||0)) {
       S.bestFloor = nextF;
@@ -445,11 +464,11 @@ function killMon(m, q, lane) {
     }
     S.monHp = endlessMon(S.floor).hp;
     for (const i of activeTeam()) { const h = heroAt(i); if (h) h.ab = Math.min(h.ab, 40); }
-    if (q.n <= 0) lane.items.shift();
+    finishQ();
     return;
   }
   dropZoneGem(m.i);
   S.kills[m.i+"-"+m.lv] = (S.kills[m.i+"-"+m.lv]||0)+1;
   S.monHp = mon(S.monI, S.monLv).hp;
-  if (q.n <= 0) lane.items.shift();
+  finishQ();
 }

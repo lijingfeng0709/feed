@@ -65,7 +65,8 @@ function authUI() {
   $("aTabReg").className = aMode === "reg" ? "on" : "";
   $("aGo").textContent = aMode === "login" ? "登录" : "注册并进入";
   $("aPname").style.display = aMode === "reg" ? "block" : "none";
-  $("aMigRow").style.display = (aMode === "reg" && localStorage.getItem("mr_save_guest") && !localStorage.getItem(GUEST_MIG_KEY)) ? "flex" : "none";
+  const hasGuestSave = !!(localStorage.getItem(saveKeyOf("guest", 1)) || localStorage.getItem("mr_save_guest"));
+  $("aMigRow").style.display = (aMode === "reg" && hasGuestSave && !localStorage.getItem(GUEST_MIG_KEY)) ? "flex" : "none";
   $("aMsg").textContent = ""; $("aMsg").className = "msg";
 }
 function authMsg(t, ok) { const e = $("aMsg"); e.textContent = t; e.className = "msg " + (ok ? "ok" : "err"); }
@@ -170,7 +171,7 @@ async function authGo() {
     } catch (e) {
       log("⚠️ 玩家名字占用失败：" + (e.message || e) + "——账号已创建，可稍后在「账号」页设置名字");
     }
-    const guestRaw = localStorage.getItem("mr_save_guest");
+    const guestRaw = localStorage.getItem(saveKeyOf("guest", 1)) || localStorage.getItem("mr_save_guest");
     if ($("aMigRow").style.display !== "none" && $("aMig").checked && guestRaw) {
       const owner = localStorage.getItem(GUEST_MIG_KEY);
       if (owner && owner !== u) {

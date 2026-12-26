@@ -76,9 +76,16 @@ function addEq(e, skipAuto) {
     else {
       if (e.rare >= 3) {
         const mats = salvageRareMats(e);
+        const added = [];
         let ok = true;
-        for (const k in mats) { if (!addIt(k, mats[k])) ok = false; }
+        for (const k in mats) {
+          if (mats[k] > 0) {
+            if (!addIt(k, mats[k])) { ok = false; break; }
+            added.push([k, mats[k]]);
+          }
+        }
         if (ok) { log(`⚡ 自动分解 ${e.n}（${RARE_NAMES[e.rare]}）→ ${matsSummary(mats)}`); return true; }
+        for (const [k, qty] of added) take(k, qty);
         log(`🎒 背包满，无法自动分解 ${e.n}，改为正常入库`);
       } else {
         const { mat, n } = salvageGain(e);
