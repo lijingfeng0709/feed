@@ -49,15 +49,20 @@ function dregen(v) {
   return (Math.round(x * 100) / 100).toString();
 }
 
-/* 带千万亿单位的友好数字（用于大数值点数显示） */
+/* 带千万亿单位的友好数字（用于大数值点数显示）
+   ★ 缩放后不足 1 的值保留最多 2 位小数：新手/低档装备的基础四维
+     （如攻击6、生命20、防御3）经 ÷100 后不再被 Math.floor 截断成 0；
+     ≥1 仍取整数，万/亿/兆与大数值口径完全不变。 */
 function dnum(v) {
-  let n = Math.floor(DS(v));
+  let n = DS(v);
   const neg = n < 0; n = Math.abs(n);
   let s;
   if (n >= 1e12) s = (n / 1e12).toFixed(2) + "兆";
   else if (n >= 1e8) s = (n / 1e8).toFixed(2) + "亿";
   else if (n >= 1e4) s = (n / 1e4).toFixed(1) + "万";
-  else s = String(n);
+  else if (n >= 1) s = String(Math.floor(n));
+  else if (n > 0) s = String(Math.round(n * 100) / 100);
+  else s = "0";
   return (neg ? "-" : "") + s;
 }
 /* 保留 1 位小数的显示（用于缩放后偏小、需精度的值，如回血 6.6%/s） */

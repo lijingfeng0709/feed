@@ -84,7 +84,7 @@ function P(i) {
   };
   /* 其余属性统一按 AFFIX_CAP 钳制，战斗侧可放心直接使用 */
   const KEYS = ["pierce","combo","red","regen","thorns","loot","pdmg","edmg","splash","hitPct","resPierce","rage",
-    "allres","absorb","healShield","undying","healBoost","actSpd","taunt","dispel","mastery","resistPush","debuffRed",
+    "allres","absorb","healShield","undying","healBoost","actSpd","taunt","dispel","mastery","resistPush","debuffRed","ohDmg",
     "eFire","eIce","eThunder","ePoison","eShadow","eHoly"];
   for (const k of KEYS) out[k] = cap(k, A[k] || 0);
   out.hitPct = cap("hitPct", (A.hitPct || 0) + (A.hit || 0));

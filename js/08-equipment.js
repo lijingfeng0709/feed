@@ -229,6 +229,11 @@ function eqVal(e) {
   }
   for (const k of DIM_KEYS) if (e[k]) o[k] = Math.floor(e[k]*m2);
   if (e.shield) o.shield = Math.floor(e.shield*m2);
+  /* ★ 手套专属被动「溢出治疗转伤」：按装备等级/品质/强化三项加权一次性算出，
+     不存字段、不占词条位，老档自动生效且强化立即生效；上限 200%（与 STA.ohDmg.cap 一致）。 */
+  if (e.slot === "gloves") {
+    o.ohDmg = Math.min(AFFIX_CAP.ohDmg, Math.floor(10 + (e.reqLv||0)*0.12 + (e.rare||0)*2.5 + (e.plus||0)*3.0));
+  }
   if (Array.isArray(e.gems)) for (const g of e.gems) {
     if (g) o[g.t] = (o[g.t]||0) + gemVal(g.t, g.l);
   }

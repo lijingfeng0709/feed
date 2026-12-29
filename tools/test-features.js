@@ -31,7 +31,7 @@ for (const V of ["2D版本", "1D版本"]) {
   const combat = src("12-combat.js");
   ok(!/S\.floor = Math\.max\(1, S\.floor\s*-\s*5\)/.test(combat), V + " 12-combat：限时超时降 5 层已移除");
   ok(/楼层保持不变（不掉层），原地重新挑战/.test(combat), V + " 12-combat：限时超时原地重挑战");
-  ok(!/\?v=140/.test(html) && /\?v=141/.test(html), V + " HTML：缓存版本升至 v141");
+  ok(!/\?v=140/.test(html) && /\?v=142/.test(html), V + " HTML：缓存版本升至 v142");
   /* 祭司光环相关断言 */
   ok(/function priestAura\(\)/.test(team) && /PRIEST_CLS/.test(team), V + " 07b-team：祭司光环函数");
   ok(/id: "aura"/.test(team), V + " 07b-team：祭司光环协同条目");
@@ -41,6 +41,18 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(/\(buff\.critDmg \|\| 0\)/.test(attr), V + " 10-attr：P() 消费爆伤光环");
   ok(/buff\.regen \|\| 0/.test(attr), V + " 10-attr：P() 消费回血光环");
   ok(/s\.id === "aura"/.test(common), V + " 19-ui：英雄页显示祭司光环实时数值");
+  /* v1.26.19：手套溢出治疗转伤 + 低档装备数值显示修复 */
+  const equip = src("08-equipment.js"), scale = src("00-scale.js");
+  ok(/ohDmg: \{ n: "溢出治疗转伤"[\s\S]*cap: 200/.test(team), V + " 07b-team：新增 ohDmg 属性定义（上限200）");
+  ok(/"rage", "ohDmg"/.test(team), V + " 07b-team：STA_ORDER 含 ohDmg");
+  ok(/if \(e\.slot === "gloves"\)[\s\S]*o\.ohDmg = Math\.min\(AFFIX_CAP\.ohDmg/.test(equip), V + " 08-equip：手套专属溢出转伤比例公式");
+  ok(/10 \+ \(e\.reqLv\|\|0\)\*0\.12 \+ \(e\.rare\|\|0\)\*2\.5 \+ \(e\.plus\|\|0\)\*3\.0/.test(equip), V + " 08-equip：等级/品质/强化三项加权");
+  ok(/"debuffRed","ohDmg"/.test(attr), V + " 10-attr：P() 消费 ohDmg");
+  ok(/function overhealBurst\(i, over, p, m\)/.test(combat), V + " 12-combat：overhealBurst 伤害结算函数");
+  ok(/Math\.floor\(\(m\.hp \|\| 0\) \* 0\.35\)/.test(combat), V + " 12-combat：单次封顶怪物最大血量35%");
+  ok(/healHero\(low, heal, false, m\)/.test(combat) && /healHero\(i, Math\.max\(1, Math\.floor\(p\.maxHp\*p\.ls\/100\)\), true, m\)/.test(combat), V + " 12-combat：仅主动治疗与吸血路径传 tgt");
+  ok(/v1\.26\.19/.test(help) && /溢出治疗转伤/.test(help), V + " 帮助页新增 v1.26.19 说明");
+  ok(/else if \(n >= 1\) s = String\(Math\.floor\(n\)\);[\s\S]*else if \(n > 0\) s = String\(Math\.round\(n \* 100\) \/ 100\)/.test(scale), V + " 00-scale：dnum 小数显示修复");
 }
 
 /* ================= B. 行为沙箱 ================= */
@@ -85,7 +97,8 @@ globalThis.__api = {
   P, heroAt, heroDef, activeTeam, teamBuffs, activeSynergy, priestAura, PRIEST_CLS,
   setTeamOrder, toggleHeroTeam, heroLvCap, __pCacheReset,
   rebirth, canRebirth, settleLife, RB_JUMP_COST, timeTravel, askTimeTravel,
-  defSkills, defLanes, giveStarterGear, resetHeroesForRebirth, lv, REB_MAX
+  defSkills, defLanes, giveStarterGear, resetHeroesForRebirth, lv, REB_MAX,
+  eqVal, eqValStr, dnum, dpct, statTxt, healHero, overhealBurst, setHeroHp, heroHp
 };`;
 vm.runInContext(code, sandbox, { filename: "bundle.js" });
 const A = sandbox.__api;
@@ -146,6 +159,56 @@ ok(A.PRIEST_CLS === 3, "祭司职业索引 = 3");
   const p = A.P(0);
   ok(au.regen >= 60 && p.regen <= 60, `回血光环受 cap60 钳制（raw ${au.regen}, panel ${p.regen}）`);
   ok(p.crit <= 50, `暴击面板受 cap50 钳制（${p.crit}）`);
+}
+
+/* ---- B1.5 v1.26.19：dnum 小数值显示 & 手套溢出治疗转伤 ---- */
+{
+  ok(A.dnum(6) === "0.06", `dnum(6) 新手武器攻击显示 0.06（实得 ${A.dnum(6)}）`);
+  ok(A.dnum(20) === "0.2", `dnum(20) 新手头盔生命显示 0.2（实得 ${A.dnum(20)}）`);
+  ok(A.dnum(3) === "0.03", `dnum(3) 新手护甲防御显示 0.03（实得 ${A.dnum(3)}）`);
+  ok(A.dnum(0) === "0", "dnum(0) 仍为 0");
+  ok(A.dnum(150) === "1", "dnum(150) ≥1 仍取整（1）");
+  ok(A.dnum(1500000) === "1.5万", "dnum(1500000) 万单位口径不变");
+  ok(A.dnum(-6) === "-0.06", "dnum 负数小值正常");
+}
+{
+  const g = (reqLv, rare, plus) => ({ slot:"gloves", reqLv, rare, plus, aspd:30, pierce:5 });
+  const lo = A.eqVal(g(1,0,0)), mid = A.eqVal(g(60,1,10)), hi = A.eqVal(g(500,16,20));
+  ok(lo.ohDmg === 10, `Lv1普通+0 转化比例 10%（实得 ${lo.ohDmg}）`);
+  ok(mid.ohDmg === 49, `Lv60精良+10 转化比例 49%（实得 ${mid.ohDmg}）`);
+  ok(hi.ohDmg === 170, `Lv500创世+20 转化比例 170%（实得 ${hi.ohDmg}）`);
+  ok(A.eqVal({ slot:"weapon", reqLv:500, rare:16, plus:20, atk:100 }).ohDmg === undefined, "非手套无 ohDmg");
+  ok(/溢出治疗转伤\+10%/.test(A.eqValStr(g(1,0,0))), "装备详情显示溢出治疗转伤+10%");
+}
+{
+  const S = freshState();
+  A.setTeamOrder([0]);
+  S.eq.gloves = { uid:999, slot:"gloves", fam:"iron", reqLv:200, rare:5, plus:10, ls:20,
+    aspd:100, pierce:10, holes:0, gems:[], lock:false };
+  A.__pCacheReset();
+  const p = A.P(0);
+  ok(p.ohDmg === 76, `P(0) 消费手套 ohDmg（实得 ${p.ohDmg}）`);
+  const m = { hp: 1000000 };
+  S.monHp = 1000000;
+  A.setHeroHp(0, p.maxHp);   /* 满血 */
+  A.healHero(0, Math.max(1, Math.floor(p.maxHp * p.ls / 100)), true, m);
+  ok(S.monHp < 1000000, `满血吸血触发溢出转伤（额外 ${1000000 - S.monHp}）`);
+  S.monHp = 1000000;
+  A.overhealBurst(0, 9999999, p, m);
+  ok(1000000 - S.monHp === 350000, `单次伤害封顶怪物最大血量35%（实得 ${1000000-S.monHp}）`);
+  S.monHp = 1000000;
+  A.setHeroHp(0, 1);
+  A.healHero(0, Math.max(1, Math.floor(p.maxHp/10)), true, m);
+  ok(S.monHp === 1000000, "非满血治疗不触发溢出转伤");
+  S.monHp = 1000000;
+  A.setHeroHp(0, p.maxHp);
+  A.healHero(0, 5000, true);   /* 不传 tgt：自然回血/药品口径 */
+  ok(S.monHp === 1000000, "不传 tgt 时溢出治疗不转伤（自然回血/药品不触发）");
+  S.eq.gloves = null; A.__pCacheReset();
+  S.monHp = 1000000;
+  A.setHeroHp(0, p.maxHp);
+  A.healHero(0, 5000, true, m);
+  ok(S.monHp === 1000000, "未穿手套时溢出治疗不转伤");
 }
 
 /* ---- B2. 穿越转生（可上可下） ---- */

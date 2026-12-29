@@ -9,7 +9,7 @@
      · 祭司自动续航，坦克嘲讽拉仇恨，刺客无视闪避爆发
      · 主将倒地仍可由队友撑住；全员倒地才判定死亡
    ============================================================ */
-let atkCd = 0, monCd = 0, monSkillCd = 0, lastFloorLog = 0, lastUltLog = 0;
+let atkCd = 0, monCd = 0, monSkillCd = 0, lastFloorLog = 0, lastUltLog = 0, lastOhLog = 0;
 const AB_MAX = 100;
 const HERO_REVIVE = 14;          /* 倒地后自动复活秒数 */
 const MON_SKILL_CD = 8;          /* 怪物群体技能的间隔 */
@@ -30,15 +30,32 @@ function abSpeed(p) {
   const intv = Math.max(0.10, 1.5 / (1 + (p.aspd || 0) / 100));
   return (AB_MAX / intv) * (1 + (p.actSpd || 0) / 100);
 }
-function healHero(i, amt, silent) {
+function healHero(i, amt, silent, tgt) {
   const p = P(i); const h = heroAt(i);
   const before = heroHp(i);
   const real = Math.max(1, Math.floor(amt));
   setHeroHp(i, Math.min(p.maxHp, before + real));
   /* 治疗转盾：溢出部分按比例转为护盾 */
   if (p.healShield > 0 && h) h.sh = Math.min(p.maxHp * 0.5, (h.sh || 0) + real * p.healShield / 100);
+  /* ★ 手套专属「溢出治疗转伤」：仅主动治疗与吸血路径传 tgt 时触发，
+     每秒自然回血与自动药品不走本函数，挂机不白嫖输出 */
+  const over = Math.max(0, before + real - p.maxHp);
+  if (over > 0 && p.ohDmg > 0 && tgt && S.monHp > 0) overhealBurst(i, over, p, tgt);
   if (!silent) bfx("heal", real, i);
   return real;
+}
+/* 溢出治疗 → 额外伤害：不吃暴击/连击/溅射，单次不超过怪物最大血量 35% */
+function overhealBurst(i, over, p, m) {
+  const cap = Math.max(1, Math.floor((m.hp || 0) * 0.35));
+  const bonus = Math.min(cap, Math.floor(over * p.ohDmg / 100));
+  if (bonus <= 0) return 0;
+  S.monHp -= bonus;
+  bfx("ohBurst", bonus, i);
+  if (Date.now() - lastOhLog > 2500) {
+    lastOhLog = Date.now();
+    log(`⚡ ${heroDef(i).n} 溢出治疗转伤！造成 ${dcomma(bonus)} 额外伤害（溢出 ${dcomma(over)} × ${p.ohDmg}%）`);
+  }
+  return bonus;
 }
 function addShield(i, amt) {
   const p = P(i); const h = heroAt(i); if (!h) return;
@@ -274,8 +291,9 @@ function heroAct(i, p, m, q, cl) {
       const low = activeTeam().filter((x) => heroHp(x) > 0).sort((a, b) => (heroHp(a)/P(a).maxHp) - (heroHp(b)/P(b).maxHp))[0];
       if (low != null) {
         const heal = p.pow * 1.9 * (1 + p.healBoost/100) * (1 + p.mastery/200);
-        const real = healHero(low, heal);
+        const real = healHero(low, heal, false, m);
         addShield(low, real * 0.35);
+        if (S.monHp <= 0) killMon(m, q, cl);   /* 溢出转伤可能直接击杀，避免漏结算 */
         return;
       }
     }
@@ -313,7 +331,7 @@ function heroAct(i, p, m, q, cl) {
   bfx(crit ? "heroCrit" : "heroHit", total, i);
   if (crit && total > m.hp*0.5 && !S.endless) log(`💥 ${hd.n} 暴击！造成 ${dcomma(total)} 伤害（暴伤 ${dpct(cdm)}%）`);
   /* 吸血 */
-  if (p.ls > 0) healHero(i, Math.max(1, Math.floor(p.maxHp*p.ls/100)), true);
+  if (p.ls > 0) healHero(i, Math.max(1, Math.floor(p.maxHp*p.ls/100)), true, m);
   if (S.monHp <= 0) { killMon(m, q, cl); return true; }
   return false;
 }
@@ -340,7 +358,7 @@ function castTeamUlt(m, q, cl) {
       /* 圣光洗礼：全队治疗 + 护盾 */
       for (const x of activeTeam()) {
         if (heroHp(x) <= 0) continue;
-        const real = healHero(x, p.pow * 3.2 * (1 + p.healBoost/100), true);
+        const real = healHero(x, p.pow * 3.2 * (1 + p.healBoost/100), true, m);
         addShield(x, real * 0.6);
       }
       bfx("ultHeal", p.pow * 3.2, i);

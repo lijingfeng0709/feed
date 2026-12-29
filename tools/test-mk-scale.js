@@ -16,7 +16,7 @@ for (const V of ["2D版本","1D版本"]) {
   ok(!/\$\{m\.buy\[0\]\.p\}💰/.test(ui), V+" 卖出价不再直接显示内部值");
   ok(/dnum\(m\.buy\[0\]\.p\)\}💰/.test(ui), V+" 卖出价用 dnum 缩放");
   ok(!/花 \$\{cost\}💰/.test(mk), V+" 买入日志不再直接显示内部成本");
-  ok(/花 \$\{dnum\(cost\)\}💰/.test(mk), V+" 买入成本用 dnum 缩放");
+  ok(/花 \$\{dnum\((cost|paid)\)\}💰/.test(mk), V+" 买入成本用 dnum 缩放");
   ok(!/得 \$\{rev\}💰/.test(mk), V+" 卖出日志不再直接显示内部收益");
   ok(/得 \$\{dnum\(rev\)\}💰/.test(mk), V+" 卖出收益用 dnum 缩放");
 }

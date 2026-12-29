@@ -46,6 +46,7 @@ const STA = {
   combo: { n: "连击", ic: "🌀", g: "off", pct: 1, cap: 40, d: "概率追加一次 60% 伤害的追击" },
   splash: { n: "溅射", ic: "💫", g: "off", pct: 1, cap: 120, d: "对主目标追加额外伤害（单体战全额折算）" },
   hitPct: { n: "命中修正", ic: "🎯", g: "off", pct: 1, cap: 40, d: "直接提高命中率估值" },
+  ohDmg: { n: "溢出治疗转伤", ic: "⚡", g: "off", pct: 1, cap: 200, d: "手套专属：满血时溢出的治疗/吸血按比例转化为对怪物的额外伤害" },
   resPierce: { n: "抗性穿透", ic: "🗝️", g: "off", pct: 1, cap: 40, d: "无视目标该比例的元素抗性" },
   rage: { n: "怒气效率", ic: "🍃", g: "off", pct: 1, cap: 120, d: "全队怒气获取速度，决定奥义频率" },
 
@@ -77,7 +78,7 @@ const STA = {
 const STA_ORDER = [
   "str", "int", "agi", "vit", "ten",
   "pdmg", "edmg", "eFire", "eIce", "eThunder", "ePoison", "eShadow", "eHoly",
-  "crit", "critDmg", "aspd", "ls", "pierce", "combo", "splash", "hitPct", "resPierce", "rage",
+  "crit", "critDmg", "aspd", "ls", "pierce", "combo", "splash", "hitPct", "resPierce", "rage", "ohDmg",
   "hp", "def", "eva", "red", "allres", "absorb", "shield", "healShield", "regen", "thorns", "undying",
   "actSpd", "taunt", "dispel", "mastery", "resistPush", "debuffRed", "healBoost", "loot"
 ];
