@@ -31,7 +31,7 @@ for (const V of ["2D版本", "1D版本"]) {
   const combat = src("12-combat.js");
   ok(!/S\.floor = Math\.max\(1, S\.floor\s*-\s*5\)/.test(combat), V + " 12-combat：限时超时降 5 层已移除");
   ok(/楼层保持不变（不掉层），原地重新挑战/.test(combat), V + " 12-combat：限时超时原地重挑战");
-  ok(!/\?v=140/.test(html) && /\?v=142/.test(html), V + " HTML：缓存版本升至 v142");
+  ok(!/\?v=140/.test(html) && /\?v=143/.test(html), V + " HTML：缓存版本升至 v143");
   /* 祭司光环相关断言 */
   ok(/function priestAura\(\)/.test(team) && /PRIEST_CLS/.test(team), V + " 07b-team：祭司光环函数");
   ok(/id: "aura"/.test(team), V + " 07b-team：祭司光环协同条目");
@@ -49,7 +49,8 @@ for (const V of ["2D版本", "1D版本"]) {
   ok(/10 \+ \(e\.reqLv\|\|0\)\*0\.12 \+ \(e\.rare\|\|0\)\*2\.5 \+ \(e\.plus\|\|0\)\*3\.0/.test(equip), V + " 08-equip：等级/品质/强化三项加权");
   ok(/"debuffRed","ohDmg"/.test(attr), V + " 10-attr：P() 消费 ohDmg");
   ok(/function overhealBurst\(i, over, p, m\)/.test(combat), V + " 12-combat：overhealBurst 伤害结算函数");
-  ok(/Math\.floor\(\(m\.hp \|\| 0\) \* 0\.35\)/.test(combat), V + " 12-combat：单次封顶怪物最大血量35%");
+  ok(/Math\.floor\(\(m\.hp \|\| 0\) \* 1\.0\)/.test(combat), V + " 12-combat：单次封顶怪物最大血量100%");
+  ok(/v1\.26\.20/.test(help) && /35% 上调至 100%/.test(help), V + " 帮助页新增 v1.26.20 上限上调说明");
   ok(/healHero\(low, heal, false, m\)/.test(combat) && /healHero\(i, Math\.max\(1, Math\.floor\(p\.maxHp\*p\.ls\/100\)\), true, m\)/.test(combat), V + " 12-combat：仅主动治疗与吸血路径传 tgt");
   ok(/v1\.26\.19/.test(help) && /溢出治疗转伤/.test(help), V + " 帮助页新增 v1.26.19 说明");
   ok(/else if \(n >= 1\) s = String\(Math\.floor\(n\)\);[\s\S]*else if \(n > 0\) s = String\(Math\.round\(n \* 100\) \/ 100\)/.test(scale), V + " 00-scale：dnum 小数显示修复");
@@ -195,7 +196,7 @@ ok(A.PRIEST_CLS === 3, "祭司职业索引 = 3");
   ok(S.monHp < 1000000, `满血吸血触发溢出转伤（额外 ${1000000 - S.monHp}）`);
   S.monHp = 1000000;
   A.overhealBurst(0, 9999999, p, m);
-  ok(1000000 - S.monHp === 350000, `单次伤害封顶怪物最大血量35%（实得 ${1000000-S.monHp}）`);
+  ok(1000000 - S.monHp === 1000000, `单次伤害封顶怪物最大血量100%（实得 ${1000000-S.monHp}）`);
   S.monHp = 1000000;
   A.setHeroHp(0, 1);
   A.healHero(0, Math.max(1, Math.floor(p.maxHp/10)), true, m);

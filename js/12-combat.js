@@ -44,9 +44,9 @@ function healHero(i, amt, silent, tgt) {
   if (!silent) bfx("heal", real, i);
   return real;
 }
-/* 溢出治疗 → 额外伤害：不吃暴击/连击/溅射，单次不超过怪物最大血量 35% */
+/* 溢出治疗 → 额外伤害：不吃暴击/连击/溅射，单次不超过怪物最大血量 100% */
 function overhealBurst(i, over, p, m) {
-  const cap = Math.max(1, Math.floor((m.hp || 0) * 0.35));
+  const cap = Math.max(1, Math.floor((m.hp || 0) * 1.0));
   const bonus = Math.min(cap, Math.floor(over * p.ohDmg / 100));
   if (bonus <= 0) return 0;
   S.monHp -= bonus;
